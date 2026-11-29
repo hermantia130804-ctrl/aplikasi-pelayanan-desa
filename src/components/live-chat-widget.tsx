@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useRef, useEffect, FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
+import { usePathname } from "next/navigation";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MessageCircle, X, Send, Mail, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { Loader2, Mail, Send, X } from "lucide-react";
 
 type Msg = { role: "user" | "assistant"; content: string };
 type Phase = "onboard_nama" | "onboard_nik" | "onboard_email" | "chat";
@@ -13,6 +14,23 @@ type Phase = "onboard_nama" | "onboard_nik" | "onboard_email" | "chat";
 const NIK_RE = /^\d{16}$/;
 // Email wajib format valid dengan domain (ada @ + domain dengan titik).
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Daftar halaman publik — SESUAI src/middleware.ts.
+// Livechat hanya tampil di halaman yang bisa diakses tanpa login (menu publik +
+// halaman masuk/daftar/lupa-password/verifikasi). Di halaman setelah login
+// (dashboard, permohonan, dll.) widget tidak dirender sama sekali.
+const PUBLIC_PAGES = ["/", "/beranda-masyarakat", "/tentang", "/hubungi-kami"];
+const AUTH_PAGES = ["/masuk", "/daftar"];
+const PUBLIC_PREFIXES = ["/lupa-password", "/verifikasi"];
+
+function isPublicPath(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return (
+    PUBLIC_PAGES.includes(pathname) ||
+    AUTH_PAGES.includes(pathname) ||
+    PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"))
+  );
+}
 
 const MSG_SAMBUTAN =
   "Selamat datang di Asisten Digital Desa Sukamaju! Sebelum kita mulai, saya perlu mencatat identitas Anda terlebih dahulu. Silakan ketik NAMA lengkap Anda.";
@@ -24,7 +42,11 @@ const labelPhase: Record<Phase, string> = {
   chat: "Asisten Digital Desa",
 };
 
-export function LiveChatWidget({ loggedIn = true }: { loggedIn?: boolean }) {
+// Prop `loggedIn` diterima opsional HANYA untuk kompatibilitas mount v7 lama
+// (yang mungkin meneruskan prop ini dari layout). Di v8 visibility ditentukan
+// oleh pathname (halaman publik), prop ini diabaikan.
+export function LiveChatWidget(_props?: { loggedIn?: boolean }) {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>("onboard_nama");
   const [nama, setNama] = useState("");
@@ -41,6 +63,10 @@ export function LiveChatWidget({ loggedIn = true }: { loggedIn?: boolean }) {
   useEffect(() => {
     if (open) endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, open, loading]);
+
+  // Livechat hanya tampil di halaman publik. Hooks sudah dipanggil semua di atas,
+  // jadi aman return-null sesuai aturan hooks.
+  const tampil = isPublicPath(pathname);
 
   const pushMsg = (m: Msg) => setMessages((prev) => [...prev, m]);
 
@@ -99,7 +125,7 @@ export function LiveChatWidget({ loggedIn = true }: { loggedIn?: boolean }) {
       setEmail(trimmed);
       pushMsg({
         role: "assistant",
-        content: `Terima kasih ${nama}! Identitas Anda telah tercatat. NIK: ${nik}, Email: ${trimmed}. Sekarang saya siap membantu — silakan tanyakan apa pun seputar layanan desa, surat-surat, atau bansos.`,
+        content: `Terima kasih ${nama}! Identitas Anda telah tercatat. NIK: ${nik}, Email: ${trimmed}. Sekarang saya siap membantu — silakan tanyakan apa pun seputar layanan desa, surat, bansos, atau pertanyaan umum lainnya.`,
       });
       setPhase("chat");
       return;
@@ -202,39 +228,47 @@ export function LiveChatWidget({ loggedIn = true }: { loggedIn?: boolean }) {
 
   const inputMax = phase === "onboard_nik" ? 16 : phase === "onboard_email" ? 120 : 1000;
 
+  if (!tampil) return null;
+
   return (
     <>
+      {/* Tombol mengambang: logo desa (tutup) / ikon X (buka) */}
       <button
         type="button"
         onClick={() => (open ? tutup() : buka())}
         aria-label={open ? "Tutup livechat" : "Buka livechat"}
-        className="fixed bottom-5 right-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className="fixed bottom-5 right-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-1 ring-black/5 transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 overflow-hidden"
       >
-        {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
+        {open ? (
+          <X className="h-6 w-6" />
+        ) : (
+          <img
+            src="/livechat-logo.png"
+            alt="Asisten Digital Desa Sukamaju"
+            className="h-12 w-12 object-contain"
+          />
+        )}
       </button>
 
+      {/* Panel chat */}
       {open && (
-        <div
-          role="dialog"
-          aria-label="Livechat Asisten Digital Desa"
-          className="fixed bottom-24 right-5 z-50 flex h-[70vh] max-h-[560px] w-[calc(100vw-2.5rem)] max-w-sm flex-col overflow-hidden rounded-xl border bg-card shadow-xl"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b bg-primary/5 px-4 py-3">
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                <MessageCircle className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-sm font-semibold leading-tight">Asisten Digital Desa</p>
-                <p className="text-xs text-muted-foreground leading-tight">{labelPhase[phase]}</p>
-              </div>
+        <div className="fixed bottom-20 right-5 z-50 flex h-[32rem] max-h-[70vh] w-[calc(100vw-2.5rem)] max-w-sm flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl">
+          {/* Header: logo + judul + tombol tutup */}
+          <div className="flex items-center gap-3 border-b bg-primary/5 p-3">
+            <img
+              src="/livechat-logo.png"
+              alt=""
+              className="h-9 w-9 flex-shrink-0 object-contain"
+            />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold leading-tight">Asisten Digital Desa</p>
+              <p className="text-xs text-muted-foreground leading-tight">{labelPhase[phase]}</p>
             </div>
             <button
               type="button"
               onClick={tutup}
               aria-label="Tutup"
-              className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="flex-shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>
@@ -261,9 +295,8 @@ export function LiveChatWidget({ loggedIn = true }: { loggedIn?: boolean }) {
 
             {loading && (
               <div className="flex justify-start">
-                <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm bg-muted px-3 py-2 text-sm">
+                <div className="rounded-2xl rounded-bl-sm bg-muted px-3 py-2 text-sm">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span className="text-muted-foreground">Asisten sedang mengetik...</span>
                 </div>
               </div>
             )}
@@ -273,26 +306,24 @@ export function LiveChatWidget({ loggedIn = true }: { loggedIn?: boolean }) {
           {/* Aksi bawah + input */}
           <div className="space-y-2 border-t p-2">
             {phase === "chat" && (
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={kirimEmail}
-                  disabled={sendingEmail || loading}
-                  className="flex-1 text-xs"
-                >
-                  {sendingEmail ? (
-                    <>
-                      <Loader2 className="mr-1 h-3 w-3 animate-spin" /> Mengirim...
-                    </>
-                  ) : (
-                    <>
-                      <Mail className="mr-1 h-3 w-3" /> Kirim riwayat ke email saya
-                    </>
-                  )}
-                </Button>
-              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={kirimEmail}
+                disabled={sendingEmail || loading}
+                className="w-full text-xs"
+              >
+                {sendingEmail ? (
+                  <>
+                    <Loader2 className="mr-1 h-3 w-3 animate-spin" /> Mengirim...
+                  </>
+                ) : (
+                  <>
+                    <Mail className="mr-1 h-3 w-3" /> Kirim riwayat ke email saya
+                  </>
+                )}
+              </Button>
             )}
             <form onSubmit={onSubmit} className="flex gap-2">
               <Input
