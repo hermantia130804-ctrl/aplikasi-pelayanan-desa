@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LivechatPetugasWidget } from "@/components/livechat-petugas-widget";
 import Image from "next/image";
 import { ModeToggle } from "@/components/mode-toggle";
 import { findCurrentSessionService } from "@/lib/server/services/session";
@@ -125,6 +126,8 @@ export default async function PublicLayout({ children }: { children: React.React
                     © 2026 Pemerintah Desa Sukamaju · Kecamatan Cibungbulang · Kabupaten Bogor
                 </div>
             </footer>
+            {/* Widget Bicara dengan Petugas (livechat human handoff) */}
+            <LivechatPetugasWidget />
 
             {/* Popup Cek Bantuan dan Desil (dipicu menu Layanan Masyarakat -> hash #cek-bansos) */}
             <CekBansosDialog />
