@@ -1,0 +1,29 @@
+# =========================================================================
+# ENVIRONMENT VARIABLES - APLIKASI PELAYANAN DESA
+# Salin file ini menjadi ".env" (titik env tanpa kata "example") lalu isi nilai.
+# =========================================================================
+
+# --- DATABASE (Neon / PostgreSQL) ---
+# Ganti dengan connection string project Neon Anda:
+#   Format: postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require
+#   Contoh: postgresql://neondb_owner:xxxxxx@ep-cool-name-123456.us-east-2.aws.neon.tech/neondb?sslmode=require
+# Dapatkan dari: https://console.neon.tech/app/projects/wild-rice-18985594
+# (tab "Dashboard" -> "Connection string" -> "Pooled connection")
+DATABASE_URL="postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require"
+
+# --- Email Service (untuk verifikasi & reset password) ---
+# Dari console Resend: https://resend.com/api-keys
+RESEND_API_KEY=""
+
+# --- Sociomile (Live Chat / CS bot) ---
+# Opsional. Lihat PANDUAN-AUTOMASI-SOCIOMILE.md di dalam repo.
+SOCIOMILE_USER=""
+SOCIOMILE_PASS=""
+
+# --- Vercel Blob Storage (upload dokumen/foto) ---
+# Dari Vercel dashboard -> Storage -> Blob store -> .env values
+BLOB_READ_WRITE_TOKEN=""
+
+# --- Google Gemini (AI livechat) ---
+# Dari Google AI Studio: https://aistudio.google.com/apikey
+GEMINI_API_KEY=""

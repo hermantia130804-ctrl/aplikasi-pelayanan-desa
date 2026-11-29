@@ -46,3 +46,10 @@ gemini-key.txt
 gemini-key.txt
 cek-model.js
 models.json
+run.sh
+.env
+.env.local
+drop_livechat_agen_tables.sql
+*.bak
+schema.prisma.bak
+layout.tsx.bak
