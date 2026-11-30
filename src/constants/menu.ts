@@ -34,7 +34,6 @@ export const MENU = {
         { name: "Kegiatan Desa", url: "/berita-kegiatan", icon: IconNews, roles: AP },
         { name: "Kelola Perbaikan Desil", url: "/kelola-perbaikan-desil", icon: IconChartBar, roles: AP },
         { name: "Kelola Cek Status Bansos", url: PATHS.KELOLA_CEK_BANSOS, icon: IconChartBar, roles: AP },
-        { name: "Ajukan Cek Status Bansos", url: PATHS.CEK_BANSOS_CREATE, icon: IconChartBar, roles: AP },
     ],
     USER: [
         { name: "Ajukan KTP", url: "/permohonan-ktp-mandiri/tambah", icon: IconChartBar, roles: RU },
@@ -46,7 +45,6 @@ export const MENU = {
         { name: "Ajukan SKD", url: "/permohonan-skd-mandiri/tambah", icon: IconChartBar, roles: RU },
         { name: "Ajukan Perbaikan Desil", url: "/perbaikan-desil/tambah", icon: IconChartBar, roles: RU },
         { name: "Ajukan Cek Status Bansos", url: PATHS.CEK_BANSOS_CREATE, icon: IconChartBar, roles: RU },
-        { name: "Cek Status Bansos", url: "/cek-bansos", icon: IconChartBar, roles: RU },
     ],
     FOOTER: [
         { name: "Pengaturan", url: PATHS.SETTING, icon: IconSettings2, roles: ALL },
