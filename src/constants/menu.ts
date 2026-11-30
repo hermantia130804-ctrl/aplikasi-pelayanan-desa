@@ -45,6 +45,7 @@ export const MENU = {
         { name: "Ajukan SKU", url: "/permohonan-sku-mandiri/tambah", icon: IconChartBar, roles: RU },
         { name: "Ajukan SKD", url: "/permohonan-skd-mandiri/tambah", icon: IconChartBar, roles: RU },
         { name: "Ajukan Perbaikan Desil", url: "/perbaikan-desil/tambah", icon: IconChartBar, roles: RU },
+        { name: "Ajukan Cek Status Bansos", url: PATHS.CEK_BANSOS_CREATE, icon: IconChartBar, roles: RU },
         { name: "Cek Status Bansos", url: "/cek-bansos", icon: IconChartBar, roles: RU },
     ],
     FOOTER: [
