@@ -355,3 +355,6 @@ function normalisasi(d: Record<string, unknown>): Record<string, unknown> {
     punyaKtp: (d.punyaKtp as string) ?? (d.punyaKTP as string) ?? "BELUM",
   };
 }
+
+// Alias kompatibilitas: foto-kepala-keluarga.tsx mengimpor nama ini.
+export { sementaraRTAction as pendudukSementaraRTAction };
