@@ -30,7 +30,6 @@ const ajukanMenu = [
     { label: "Ajukan SKU", url: "/permohonan-sku-mandiri/tambah" },
     { label: "Ajukan SKD", url: "/permohonan-skd-mandiri/tambah" },
     { label: "Ajukan Perbaikan Desil", url: "/perbaikan-desil/tambah" },
-    { label: "Cek Status Bansos", url: "/cek-bansos" },
 ];
 
 type Item = {
