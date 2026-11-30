@@ -576,6 +576,8 @@ model PendudukSementara {
   updatedAt           DateTime @updatedAt @map("updated_at")
   user                User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
 
+  fotoKtpKk           String?  @map("foto_ktp_kk")
+  fotoKartuKk         String?  @map("foto_kartu_kk")
   @@map("penduduk_sementara")
 }
 

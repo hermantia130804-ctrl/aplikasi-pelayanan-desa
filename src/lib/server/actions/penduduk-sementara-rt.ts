@@ -321,6 +321,25 @@ export async function sementaraRTAction(operation: string, payload?: unknown) {
       return { status: 200, message: "Foto kepala keluarga berhasil disimpan" };
     }
 
+    // ===== UPDATE FOTO KTP KK / KARTU KK (base64) =====
+    if (operation === "updateFotoKtpKk") {
+      const { id, field, value } = (payload ?? {}) as { id?: string; field?: string; value?: string };
+      if (!id) throw new ApiError(status.BAD_REQUEST, "ID diperlukan");
+      if (field !== "fotoKtpKk" && field !== "fotoKartuKk") throw new ApiError(status.BAD_REQUEST, "Field tidak valid");
+      const existing = await prisma.pendudukSementara.findUnique({ where: { pendudukSementaraId: id } });
+      if (!existing) throw new ApiError(status.NOT_FOUND, "Data tidak ditemukan.");
+      const bolehKelola = isStaff || existing.userId === session.user.userId || (!!me?.noRt && !!me?.noRw && existing.noRt === me.noRt && existing.noRw === me.noRw);
+      if (!bolehKelola) throw new ApiError(status.FORBIDDEN, "Akses ditolak.");
+      const data: { fotoKtpKk?: string | null; fotoKartuKk?: string | null } = {};
+      if (field === "fotoKtpKk") data.fotoKtpKk = value || null;
+      else data.fotoKartuKk = value || null;
+      await prisma.pendudukSementara.update({ where: { pendudukSementaraId: id }, data });
+      revalidatePath("/data-warga");
+      revalidatePath("/dashboard");
+      revalidatePath("/");
+      return { status: 200, message: "Foto berhasil disimpan" };
+    }
+
     return { status: 400, error: "Operasi tidak dikenal" };
   } catch (error) {
     if (error instanceof ApiError) return { status: error.statusCode, error: error.message };
