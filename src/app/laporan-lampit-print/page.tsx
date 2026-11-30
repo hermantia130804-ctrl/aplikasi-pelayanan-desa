@@ -1,5 +1,5 @@
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { auth } from "@/lib/auth";
 import { PrintOnLoad } from "@/components/print-on-load";
 
 export const dynamic = "force-dynamic";
