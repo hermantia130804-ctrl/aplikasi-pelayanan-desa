@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
+import { findCurrentSessionService } from "@/lib/server/services/session";
 import { PrintOnLoad } from "@/components/print-on-load";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ function ageOf(r: any): number | null {
 }
 
 export default async function LaporanLampitPrintPage() {
-  const session = await auth();
+  const session = await findCurrentSessionService();
   if (!session?.user?.userId) return <div style={{ padding: 24, fontFamily: "sans-serif" }}>Akses ditolak. Silakan login sebagai RT.</div>;
   const me: any = await prisma.user.findUnique({ where: { userId: session.user.userId } });
   if (!me) return <div style={{ padding: 24 }}>User tidak ditemukan.</div>;
