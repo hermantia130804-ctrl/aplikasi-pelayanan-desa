@@ -9,6 +9,7 @@ import { Loader2, FileDown, Save, Printer, Eye, Trash2, Archive } from "lucide-r
 import { toast } from "sonner";
 import { lampidBulananAction } from "@/lib/server/actions/lampid-bulanan";
 import { LOGO_KAB_BOGOR_BASE64 as logoKabBogorBase64 } from "@/assets/logo-kab-bogor.base64";
+import { DownloadLaporanLampit } from "@/components/download-laporan-lampit";
 
 const BULAN_OPTIONS = [
   { value: "1", label: "JANUARI" }, { value: "2", label: "FEBRUARI" },
@@ -267,6 +268,7 @@ export default function LampidBulananView() {
           <h1 className="text-xl md:text-2xl font-bold">Laporan Lampid Bulanan</h1>
           <p className="text-sm text-muted-foreground">Laporan Penduduk per RT/RW (akumulasi seluruh RT di Desa Sukamaju)</p>
         </div>
+        <DownloadLaporanLampit />
         <Button variant="outline" onClick={() => setShowRiwayat(!showRiwayat)}>
           <Archive className="h-4 w-4 mr-2" /> Riwayat Tersimpan ({savedList.length})
         </Button>
