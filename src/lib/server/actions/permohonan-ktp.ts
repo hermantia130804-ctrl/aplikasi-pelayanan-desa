@@ -92,6 +92,7 @@ export const updatePermohonanKTPStatusAction = async (
     if (!currentSession?.user) throw new ApiError(status.UNAUTHORIZED, MESSAGE.AUTH.UNAUTHORIZED);
     if (currentSession.user.role !== "ADMIN" && currentSession.user.role !== "PETUGAS") throw new ApiError(status.FORBIDDEN, "Hanya admin dan petugas yang dapat melakukan aksi ini");
     await updateStatusPermohonanKTPService(id, { statusPermohonan });
+    try { await kirimEmailStatusWarga("KTP", id); } catch (e) { console.error("GAGAL EMAIL STATUS KTP:", e); }
     revalidatePath(PATHS.KTP_REQUEST);
     return { status: status.OK, message: MESSAGE.KTP_REQUEST.FOLLOW_UP_OK };
   } catch (error) {

@@ -41,32 +41,40 @@ const htmlEmail = (jenis: string, d: { nomor?: string; nama?: string; alasan?: s
 };
 
 /**
- * Notifikasi lengkap ke semua PETUGAS & ADMIN (dari database):
- * EMAIL + WHATSAPP untuk tiap penerima.
+ * Notifikasi lengkap ke semua PETUGAS yang bertugas untuk jenis ini
+ * DAN ke semua ADMIN (dari database): EMAIL + WHATSAPP untuk tiap penerima.
  */
 export const notifikasiPetugasBaru = async (jenis: string, detail: { nomor?: string; nama?: string; alasan?: string; pengaju?: string }) => {
   try {
-    // Kebijakan: notifikasi hanya ke PETUGAS yang jabatannya bertugas untuk jenis ini.
-    // ADMIN tidak menerima notifikasi. Jabatan tanpa tugas (mis. Kasi Pelayanan, Global)
-    // atau petugas tanpa jabatan -> tidak menerima.
-    const jabatanBertugas = TUGAS_JABATAN[jenis] ?? [];
+    // (#BUG-3) TUGAS_JABATAN dipetakan dari jabatan -> [jenis yang ditangani].
+    // Sebelumnya kode salah mengakses `TUGAS_JABATAN[jenis]` (mencari jenis
+    // sebagai KEY) sehingga selalu `undefined` untuk semua jenis, termasuk
+    // "Cek Status Bansos" → tidak ada notifikasi terkirim. Sekarang kita
+    // membalik pemetaan: cari semua jabatan yang daftar jenisnya memuat
+    // `jenis` ini.
+    const jabatanBertugas: string[] = Object.entries(TUGAS_JABATAN)
+      .filter(([, jenisArr]) => Array.isArray(jenisArr) && jenisArr.includes(jenis))
+      .map(([jabatan]) => jabatan);
+
     if (!jabatanBertugas.length) {
-      console.log(`[NOTIF] Jenis "${jenis}" tidak memiliki petugas penanggung jawab - tidak ada notifikasi dikirim.`);
-      return;
-    }
-
-    const petugas = await prisma.user.findMany({
-      where: { role: "PETUGAS", jabatan: { in: jabatanBertugas } },
-    });
-
-    if (!petugas.length) {
-      console.error(`[NOTIF] Tidak ada petugas dengan jabatan: ${jabatanBertugas.join(", ")}`);
-      return;
+      console.log(`[NOTIF] Jenis "${jenis}" tidak memiliki petugas penanggung jawab - hanya admin yang akan dinotifikasi.`);
     }
 
     const subject = `📢 Permohonan ${jenis} Baru Masuk`;
     const waMessage = pesanWa(jenis, detail);
     const emailHtml = htmlEmail(jenis, detail);
+
+    // Petugas yang bertugas untuk jenis ini (boleh kosong bila belum ada
+    // jabatan yang cocok — admin tetap dinotifikasi di bawah).
+    const petugas = jabatanBertugas.length
+      ? await prisma.user.findMany({
+          where: { role: "PETUGAS", jabatan: { in: jabatanBertugas } },
+        })
+      : [];
+
+    if (jabatanBertugas.length && !petugas.length) {
+      console.error(`[NOTIF] Tidak ada petugas dengan jabatan: ${jabatanBertugas.join(", ")}`);
+    }
 
     for (const p of petugas) {
       if (p.email) {
@@ -87,7 +95,32 @@ export const notifikasiPetugasBaru = async (jenis: string, detail: { nomor?: str
       }
     }
 
-    console.log(`[NOTIF] Notifikasi ${jenis} diproses ke ${petugas.length} petugas (jabatan: ${jabatanBertugas.join(", ")})`);
+    // (#BUG-3) Selain petugas bertugas, ADMIN juga wajib menerima notifikasi
+    // permohonan baru (sebelumnya komentar eksplisit melarang). Ambil semua
+    // user dengan role ADMIN dan kirim email (dan WA bila ada nomor).
+    const admins = await prisma.user.findMany({ where: { role: "ADMIN" } });
+    for (const a of admins) {
+      if (a.email) {
+        try {
+          await sendEmail(a.email, subject, emailHtml);
+          console.log(`[NOTIF] Email ${jenis} → admin ${a.email} ✅`);
+        } catch (e) {
+          console.error(`[NOTIF] Gagal email ke admin ${a.email}:`, e);
+        }
+      }
+      if (a.phone) {
+        try {
+          await kirimWa(a.phone, waMessage);
+          console.log(`[NOTIF] WA ${jenis} → admin ${a.phone} ✅`);
+        } catch (e) {
+          console.error(`[NOTIF] Gagal WA ke admin ${a.phone}:`, e);
+        }
+      }
+    }
+
+    console.log(
+      `[NOTIF] Notifikasi ${jenis} diproses ke ${petugas.length} petugas (jabatan: ${jabatanBertugas.join(", ") || "-"}) + ${admins.length} admin`
+    );
   } catch (e) {
     console.error("[NOTIF] Error notifikasi petugas:", e);
   }

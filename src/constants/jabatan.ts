@@ -1,8 +1,11 @@
 /**
  * Jabatan petugas & pemetaan tugas (sumber kebijakan notifikasi).
- * Aturan: hanya petugas dengan jabatan yang bertugas pada suatu jenis
- * yang menerima notifikasi. ADMIN tidak menerima notifikasi.
- * String jenis HARUS cocok dengan yang dipakai di pemanggilan notifikasiPetugasBaru.
+ * Aturan: petugas dengan jabatan yang daftar jenisnya memuat jenis permohonan
+ * akan menerima notifikasi. ADMIN selalu menerima notifikasi (ditangani di
+ * `notifikasiPetugasBaru`).
+ * String jenis HARUS cocok dengan yang dipakai di pemanggilan notifikasiPetugasBaru
+ * (mis. "KTP", "KK", "SKL", "SKTM", "SKK", "SKU", "SKD", "Perbaikan Desil",
+ * "Cek Status Bansos").
  */
 export const JABATAN_PETUGAS = [
   "Kasi Pemerintahan",

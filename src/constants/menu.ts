@@ -16,7 +16,7 @@ export const MENU = {
     MAIN: [
         { name: "Beranda", url: "/dashboard", icon: IconDashboard, roles: ALL },
         { name: "Permohonan Saya", url: "/permohonan-saya", icon: IconListDetails, roles: RU },
-        { name: "Perbaikan Desil Saya", url: "/perbaikan-desil", icon: IconListDetails, roles: ALL },
+        { name: "Perbaikan Desil Saya", url: "/perbaikan-desil", icon: IconListDetails, roles: RU },
         { name: "Kelola Data Warga", url: "/data-warga", icon: IconUsers, roles: [Role.ADMIN, Role.PETUGAS, Role.RT] },
         { name: "Kelola Lampid Bulanan", url: PATHS.LAMPID_BULANAN, icon: IconReport, roles: AP },
         { name: "Laporan Berdasarkan Usia", url: PATHS.LAMPID_USIA, icon: IconReport, roles: AP },

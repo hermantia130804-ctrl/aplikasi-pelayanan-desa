@@ -25,6 +25,10 @@ export default async function KelolaPerbaikanDesilDetailPage({ params }: { param
     const res = await findPerbaikanDesilByIdAction(id);
     if (!("data" in res)) notFound();
     const d = res.data;
+    // (#BUG-4) Jaga-jaga bila action mengembalikan `{ status, data: null }`
+    // (mis. data hilang setelah error handler) — tanpa guard ini, `d.jawaban`
+    // melempar "Cannot read properties of null".
+    if (!d) notFound();
     const j = (d.jawaban ?? {}) as Record<string, unknown>;
     const urls = (d.fotoUrls ?? []) as string[];
 

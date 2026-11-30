@@ -5,6 +5,7 @@ import { PATHS } from "@/constants/paths";
 import { findCurrentSessionService } from "@/lib/server/services/session";
 import { createPermohonanPindahService, deletePermohonanPindahService, findPermohonanPindahByIdService, followUpPermohonanPindahService, updatePermohonanPindahService } from "@/lib/server/services/permohonan-pindah";
 import { errorHandler } from "@/lib/server/services/error";
+import { kirimEmailStatusWarga } from "@/lib/server/services/permohonan-email-status";
 import { TCreatePermohonanPindahSchema, TFollowUpPermohonanPindahSchema, TUpdatePermohonanPindahSchema } from "@/lib/validators/permohonan-pindah";
 import { ApiError } from "next/dist/server/api-utils";
 import { revalidatePath } from "next/cache";
@@ -104,6 +105,7 @@ export const followUpPermohonanPindahAction = async (payload: TFollowUpPermohona
       payload.nomorPermohonan,
       payload.catatan
     );
+    try { await kirimEmailStatusWarga("PINDAH", payload.permohonanPindahId); } catch (e) { console.error("GAGAL EMAIL STATUS PINDAH:", e); }
     revalidatePath(PATHS.PINDAH_REQUEST);
     revalidatePath(`${PATHS.PINDAH_REQUEST}/${payload.permohonanPindahId}`);
 

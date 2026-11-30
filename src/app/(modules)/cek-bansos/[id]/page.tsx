@@ -31,6 +31,8 @@ export default async function CekBansosDetailPage({ params }: { params: Promise<
   const res = await findCekBansosByIdAction(id);
   if (!("data" in res)) notFound();
   const d = res.data;
+  // (#BUG-4) Null-safety bila action mengembalikan `{ status, data: null }`.
+  if (!d) notFound();
 
   return (
     <div className="flex flex-1 flex-col">

@@ -24,6 +24,8 @@ export default async function DetailPerbaikanDesilPage({ params }: { params: Pro
     const res = await findPerbaikanDesilByIdAction(id);
     if (!("data" in res)) notFound();
     const d = res.data;
+    // (#BUG-4) Null-safety bila action mengembalikan `{ status, data: null }`.
+    if (!d) notFound();
     const j = (d.jawaban ?? {}) as Record<string, unknown>;
     const urls = (d.fotoUrls ?? []) as string[];
 
