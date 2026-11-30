@@ -57,7 +57,7 @@ export default async function LaporanLampitPrintPage() {
   const b = (s: string) => (buckets[s] ? buckets[s] : { L: 0, P: 0 });
   const show = (n: number) => (n === 0 ? "" : String(n));
 
-  // 8 section sesuai Excel template. Setiap section punya label + L + P + JUMLAH.
+  // 8 section ringkasan — masing-masing kotak terpisah
   const sections = [
     { label: "PENDUDUK", L: "", P: "", J: "" },
     { label: "WAJIB KTP 17 +", L: show(wajib17L), P: show(wajib17P), J: show(wajibT) },
@@ -69,42 +69,32 @@ export default async function LaporanLampitPrintPage() {
     { label: "PENDUDUK", L: "", P: "", J: "" },
   ];
 
-  // Bangun summary rows dengan padding blank — match tinggi tabel usia (~40 rows).
-  // Setiap section: 1 header + 1 blank + 1 data(L/P/J) + 3 blank = 6 rows.
-  // 8 section x ~5 rows = ~40 rows (align dengan age tables 38-39 rows + header).
-  type Row = { kind: "header" | "data" | "blank"; label?: string; L?: string; P?: string; J?: string };
-  const summaryRows: Row[] = [];
-  sections.forEach((s, idx) => {
-    summaryRows.push({ kind: "header", label: s.label, J: s.J });
-    summaryRows.push({ kind: "blank" });
-    summaryRows.push({ kind: "data", L: s.L, P: s.P });
-    if (idx < 7) {
-      summaryRows.push({ kind: "blank" });
-      summaryRows.push({ kind: "blank" });
-    }
-  });
-
   const css = `
-    @page { size: legal portrait; margin: 1cm; }
+    @page { size: legal portrait; margin: 0.8cm; }
     * { box-sizing: border-box; }
-    body { font-family: "Times New Roman", serif; font-size: 9px; color: #000; margin: 0; }
+    body { font-family: "Times New Roman", serif; font-size: 8px; color: #000; margin: 0; }
     .wrap { width: 100%; }
-    h1 { font-size: 12px; font-weight: bold; text-align: center; margin: 0; line-height: 1.3; }
-    .sub { text-align: center; font-size: 10px; margin: 0; line-height: 1.3; }
-    .row3 { display: flex; gap: 4px; margin-top: 4px; align-items: flex-start; }
-    .col { flex: 0 0 auto; }
+    h1 { font-size: 11px; font-weight: bold; text-align: center; margin: 0; line-height: 1.3; }
+    .sub { text-align: center; font-size: 9px; margin: 0; line-height: 1.3; }
+    .row3 { display: flex; gap: 3px; margin-top: 3px; align-items: flex-start; }
+    .col-left { display: flex; flex-direction: column; gap: 3px; flex: 0 0 auto; }
+    .col-mid { display: flex; flex-direction: column; gap: 3px; flex: 0 0 auto; }
+    .col-right { display: flex; flex-direction: column; gap: 3px; flex: 0 0 auto; }
     table { border-collapse: collapse; }
-    td, th { border: 1px solid #000; padding: 1px 2px; text-align: center; vertical-align: middle; height: 13px; }
-    .age { width: 78px; } .cnt { width: 28px; } .sum { width: 55px; }
+    td, th { border: 1px solid #000; padding: 1px 2px; text-align: center; vertical-align: middle; height: 11px; }
+    .age { width: 68px; } .cnt { width: 24px; } .sum { width: 45px; }
     .cat { font-weight: bold; }
-    .ket-box { margin-top: 4px; border: 1px solid #000; min-height: 45px; }
+    .ket-box { border: 1px solid #000; min-height: 40px; width: 230px; }
     .ket-head { text-align: center; font-weight: bold; border-bottom: 1px solid #000; padding: 2px; }
-    .ket-body { padding: 2px 4px; min-height: 35px; }
-    .foot { margin-top: 6px; text-align: center; }
-    .foot p { margin: 1px 0; line-height: 1.4; }
-    .sig { margin-top: 16px; }
+    .ket-body { padding: 2px 4px; min-height: 30px; }
+    .sum-box { border: 1px solid #000; }
+    .sum-box table { border: none; }
+    .sum-box td, .sum-box th { border: none; border-bottom: 1px solid #000; }
+    .sum-box .sb-label { font-weight: bold; text-align: left; padding: 1px 3px; border-bottom: 1px solid #000; }
+    .foot { margin-top: 4px; text-align: center; width: 200px; }
+    .foot p { margin: 1px 0; line-height: 1.5; }
+    .sig { margin-top: 12px; }
     @media print { .noprint { display: none; } }
-    @page { margin: 1cm; }
   `;
 
   return (
@@ -116,8 +106,8 @@ export default async function LaporanLampitPrintPage() {
       <p className="sub">RT. {noRt || "…."} , RW. {noRw || "…."} TAHUN {year}</p>
 
       <div className="row3">
-        {/* LEFT AGE TABLE: 0-11 BLN + usia 1-38 */}
-        <div className="col">
+        {/* KOLOM KIRI: tabel usia 0-11 BLN + 1-38, lalu KETERANGAN di bawahnya */}
+        <div className="col-left">
           <table>
             <thead><tr><th className="age">USIA</th><th className="cnt">L</th><th className="cnt">P</th></tr></thead>
             <tbody>
@@ -126,10 +116,14 @@ export default async function LaporanLampitPrintPage() {
               ))}
             </tbody>
           </table>
+          <div className="ket-box">
+            <div className="ket-head">KETERANGAN PERUBAHAN PENDUDUK</div>
+            <div className="ket-body">&nbsp;</div>
+          </div>
         </div>
 
-        {/* MIDDLE AGE TABLE: usia 39-74 + 75+ + JUMLAH */}
-        <div className="col">
+        {/* KOLOM TENGAH: tabel usia 39-74 + 75+ + JUMLAH */}
+        <div className="col-mid">
           <table>
             <thead><tr><th className="age">USIA</th><th className="cnt">L</th><th className="cnt">P</th></tr></thead>
             <tbody>
@@ -141,36 +135,25 @@ export default async function LaporanLampitPrintPage() {
           </table>
         </div>
 
-        {/* SUMMARY TABLE: 8 section dengan padding, sejajar tabel usia */}
-        <div className="col">
-          <table>
-            <thead><tr><th className="age">PENDUDUK</th><th className="cnt">L</th><th className="cnt">P</th><th className="sum">JUMLAH</th></tr></thead>
-            <tbody>
-              {summaryRows.map((row, i) => {
-                if (row.kind === "header") {
-                  return <tr key={i}><td className="cat" colSpan={3}>{row.label}</td><td>{row.J}</td></tr>;
-                } else if (row.kind === "data") {
-                  return <tr key={i}><td></td><td>{row.L}</td><td>{row.P}</td><td></td></tr>;
-                } else {
-                  return <tr key={i}><td>&nbsp;</td><td></td><td></td><td></td></tr>;
-                }
-              })}
-            </tbody>
-          </table>
+        {/* KOLOM KANAN: 8 kotak ringkasan + footer di bawah */}
+        <div className="col-right">
+          {sections.map((s, i) => (
+            <div key={i} className="sum-box">
+              <table>
+                <tbody>
+                  <tr><td className="sb-label" colSpan={2}>{s.label}</td><td className="sum">JUMLAH</td></tr>
+                  <tr><td className="cnt">L</td><td className="cnt">P</td><td className="sum">{s.J}</td></tr>
+                  <tr><td className="cnt">{s.L}</td><td className="cnt">{s.P}</td><td className="sum"></td></tr>
+                </tbody>
+              </table>
+            </div>
+          ))}
+          <div className="foot sig">
+            <p>LAPORAN PADA TANGGAL, &nbsp;&nbsp; - &nbsp;&nbsp; - {year}</p>
+            <p>KETUA RT. {noRt || "…."} , RW. {noRw || "…."}</p>
+            <p style={{ marginTop: 14 }}>( …………………………… )</p>
+          </div>
         </div>
-      </div>
-
-      {/* KETERANGAN box */}
-      <div className="ket-box">
-        <div className="ket-head">KETERANGAN PERUBAHAN PENDUDUK</div>
-        <div className="ket-body">&nbsp;</div>
-      </div>
-
-      {/* FOOTER */}
-      <div className="foot sig">
-        <p>LAPORAN PADA TANGGAL, &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - {year}</p>
-        <p>KETUA RT. {noRt || "…."} , RW. {noRw || "…."}</p>
-        <p style={{ marginTop: 20 }}>( ………………………………………………… )</p>
       </div>
     </div>
   );
