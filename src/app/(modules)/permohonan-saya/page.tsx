@@ -7,8 +7,7 @@ import { FileText, PlusCircle } from "lucide-react";
 import { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { format } from "date-fns";
-import { id } from "date-fns/locale";
+import moment from "moment";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +29,8 @@ const ajukanMenu = [
     { label: "Ajukan SKK", url: "/permohonan-skk-mandiri/tambah" },
     { label: "Ajukan SKU", url: "/permohonan-sku-mandiri/tambah" },
     { label: "Ajukan SKD", url: "/permohonan-skd-mandiri/tambah" },
+    { label: "Ajukan Perbaikan Desil", url: "/perbaikan-desil/tambah" },
+    { label: "Cek Status Bansos", url: "/cek-bansos" },
 ];
 
 type Item = {
@@ -46,17 +47,18 @@ export default async function PermohonanSayaPage() {
     const session = await findCurrentSessionService();
     if (!session?.user) redirect(PATHS.SIGN_IN);
 
-    const { ktp, skl, sktm, skk, sku, skd, pindah, kk } = await findPermohonanSaya(session.user.userId);
+    const { ktp, skl, sktm, skk, sku, skd, pindah, kk, perbaikanDesil } = await findPermohonanSaya(session.user.userId);
 
     const items: Item[] = [
         ...ktp.map((k) => ({ jenis: "KTP", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan, detailUrl: `/permohonan-ktp-mandiri/${k.permohonanKtpId}` })),
         ...kk.map((k) => ({ jenis: "KK", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan, detailUrl: `/permohonan-kk-mandiri/${k.permohonanKKId}` })),
-        ...skl.map((k) => ({ jenis: "SKL", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan, detailUrl: `/permohonan-skl-mandiri/${k.permohonanSKLId}` })),
-        ...sktm.map((k) => ({ jenis: "SKTM", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan, detailUrl: `/permohonan-sktm-mandiri/${k.permohonanSKTMId}` })),
-        ...skk.map((k) => ({ jenis: "SKK", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan, detailUrl: `/permohonan-skk-mandiri/${k.permohonanSKKId}` })),
-        ...sku.map((k) => ({ jenis: "SKU", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan, detailUrl: `/permohonan-sku-mandiri/${k.permohonanSKUId}` })),
-        ...skd.map((k) => ({ jenis: "SKD", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan, detailUrl: `/permohonan-skd-mandiri/${k.permohonanSKDId}` })),
+        ...skl.map((k) => ({ jenis: "SKL", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan })),
+        ...sktm.map((k) => ({ jenis: "SKTM", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan })),
+        ...skk.map((k) => ({ jenis: "SKK", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan })),
+        ...sku.map((k) => ({ jenis: "SKU", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan })),
+        ...skd.map((k) => ({ jenis: "SKD", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan })),
         ...pindah.map((k) => ({ jenis: "Surat Pindah", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan })),
+        ...perbaikanDesil.map((k) => ({ jenis: "Perbaikan Desil", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.namaKk, createdAt: k.createdAt, catatan: k.catatan, detailUrl: `/perbaikan-desil` })),
     ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     return (
@@ -107,7 +109,7 @@ export default async function PermohonanSayaPage() {
                                                     </Badge>
                                                 </div>
                                                 <p className="text-sm text-muted-foreground">
-                                                    {item.nama} • Diajukan {format(item.createdAt, "dd MMMM yyyy HH:mm", { locale: id })}
+                                                    {item.nama} • Diajukan {moment(item.createdAt).format("DD MMMM YYYY HH:mm")}
                                                 </p>
                                                 {item.catatan && (
                                                     <p className="mt-1 rounded-md bg-muted p-2 text-xs">
