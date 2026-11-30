@@ -57,7 +57,8 @@ export default async function LaporanLampitPrintPage() {
   const b = (s: string) => (buckets[s] ? buckets[s] : { L: 0, P: 0 });
   const show = (n: number) => (n === 0 ? "" : String(n));
 
-  const summary = [
+  // 8 section sesuai Excel template. Setiap section punya label + L + P + JUMLAH.
+  const sections = [
     { label: "PENDUDUK", L: "", P: "", J: "" },
     { label: "WAJIB KTP 17 +", L: show(wajib17L), P: show(wajib17P), J: show(wajibT) },
     { label: "KARTU KELUARGA", L: "", P: "", J: show(kkCount) },
@@ -68,35 +69,49 @@ export default async function LaporanLampitPrintPage() {
     { label: "PENDUDUK", L: "", P: "", J: "" },
   ];
 
+  // Bangun summary rows dengan padding blank — match tinggi tabel usia (~40 rows).
+  // Setiap section: 1 header + 1 blank + 1 data(L/P/J) + 3 blank = 6 rows.
+  // 8 section x ~5 rows = ~40 rows (align dengan age tables 38-39 rows + header).
+  type Row = { kind: "header" | "data" | "blank"; label?: string; L?: string; P?: string; J?: string };
+  const summaryRows: Row[] = [];
+  sections.forEach((s, idx) => {
+    summaryRows.push({ kind: "header", label: s.label, J: s.J });
+    summaryRows.push({ kind: "blank" });
+    summaryRows.push({ kind: "data", L: s.L, P: s.P });
+    if (idx < 7) {
+      summaryRows.push({ kind: "blank" });
+      summaryRows.push({ kind: "blank" });
+    }
+  });
+
   const css = `
-    @page { size: legal portrait; margin: 1.2cm; }
+    @page { size: legal portrait; margin: 1cm; }
     * { box-sizing: border-box; }
-    body { font-family: "Times New Roman", serif; font-size: 10px; color: #000; margin: 0; }
+    body { font-family: "Times New Roman", serif; font-size: 9px; color: #000; margin: 0; }
     .wrap { width: 100%; }
-    h1 { font-size: 13px; font-weight: bold; text-align: center; margin: 0; line-height: 1.4; }
-    .sub { text-align: center; font-size: 11px; margin: 0; line-height: 1.4; }
-    .row3 { display: flex; gap: 6px; margin-top: 6px; align-items: flex-start; }
+    h1 { font-size: 12px; font-weight: bold; text-align: center; margin: 0; line-height: 1.3; }
+    .sub { text-align: center; font-size: 10px; margin: 0; line-height: 1.3; }
+    .row3 { display: flex; gap: 4px; margin-top: 4px; align-items: flex-start; }
     .col { flex: 0 0 auto; }
     table { border-collapse: collapse; }
-    td, th { border: 1px solid #000; padding: 2px 3px; text-align: center; vertical-align: middle; }
-    .age { width: 96px; } .cnt { width: 38px; } .sum { width: 70px; }
-    .sumTbl td, .sumTbl th { height: 22px; }
+    td, th { border: 1px solid #000; padding: 1px 2px; text-align: center; vertical-align: middle; height: 13px; }
+    .age { width: 78px; } .cnt { width: 28px; } .sum { width: 55px; }
     .cat { font-weight: bold; }
-    .lh { background:#fff; }
-    .ket-box { margin-top: 8px; border: 1px solid #000; min-height: 70px; }
-    .ket-head { text-align: center; font-weight: bold; border-bottom: 1px solid #000; padding: 3px; }
-    .ket-body { padding: 4px 6px; min-height: 56px; }
-    .foot { margin-top: 14px; text-align: center; }
-    .foot p { margin: 2px 0; line-height: 1.6; }
-    .sig { margin-top: 26px; }
+    .ket-box { margin-top: 4px; border: 1px solid #000; min-height: 45px; }
+    .ket-head { text-align: center; font-weight: bold; border-bottom: 1px solid #000; padding: 2px; }
+    .ket-body { padding: 2px 4px; min-height: 35px; }
+    .foot { margin-top: 6px; text-align: center; }
+    .foot p { margin: 1px 0; line-height: 1.4; }
+    .sig { margin-top: 16px; }
     @media print { .noprint { display: none; } }
+    @page { margin: 1cm; }
   `;
 
   return (
-    <div className="wrap" style={{ maxWidth: "21cm", margin: "0 auto" }}>
+    <div className="wrap">
       <PrintOnLoad />
       <style dangerouslySetInnerHTML={{ __html: css }} />
-      <h1>LAPORAN&nbsp;&nbsp;DATA (LAHIR, MATI, PINDAH DAN DATANG) PENDUDUK</h1>
+      <h1>LAPORAN DATA (LAHIR, MATI, PINDAH DAN DATANG) PENDUDUK</h1>
       <p className="sub">DESA SUKAMAJU KECAMATAN CIBUNGBULANG KABUPATEN BOGOR</p>
       <p className="sub">RT. {noRt || "…."} , RW. {noRw || "…."} TAHUN {year}</p>
 
@@ -113,7 +128,7 @@ export default async function LaporanLampitPrintPage() {
           </table>
         </div>
 
-        {/* RIGHT AGE TABLE: usia 39-74 + 75+ + JUMLAH */}
+        {/* MIDDLE AGE TABLE: usia 39-74 + 75+ + JUMLAH */}
         <div className="col">
           <table>
             <thead><tr><th className="age">USIA</th><th className="cnt">L</th><th className="cnt">P</th></tr></thead>
@@ -126,17 +141,20 @@ export default async function LaporanLampitPrintPage() {
           </table>
         </div>
 
-        {/* SUMMARY TABLE: 8 section */}
+        {/* SUMMARY TABLE: 8 section dengan padding, sejajar tabel usia */}
         <div className="col">
-          <table className="sumTbl">
+          <table>
             <thead><tr><th className="age">PENDUDUK</th><th className="cnt">L</th><th className="cnt">P</th><th className="sum">JUMLAH</th></tr></thead>
             <tbody>
-              {summary.map((s, i) => (
-                <tr key={i}>
-                  <td className="cat">{s.label}</td>
-                  <td>{s.L}</td><td>{s.P}</td><td>{s.J}</td>
-                </tr>
-              ))}
+              {summaryRows.map((row, i) => {
+                if (row.kind === "header") {
+                  return <tr key={i}><td className="cat" colSpan={3}>{row.label}</td><td>{row.J}</td></tr>;
+                } else if (row.kind === "data") {
+                  return <tr key={i}><td></td><td>{row.L}</td><td>{row.P}</td><td></td></tr>;
+                } else {
+                  return <tr key={i}><td>&nbsp;</td><td></td><td></td><td></td></tr>;
+                }
+              })}
             </tbody>
           </table>
         </div>
@@ -152,7 +170,7 @@ export default async function LaporanLampitPrintPage() {
       <div className="foot sig">
         <p>LAPORAN PADA TANGGAL, &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - {year}</p>
         <p>KETUA RT. {noRt || "…."} , RW. {noRw || "…."}</p>
-        <p style={{ marginTop: 34 }}>( ………………………………………………… )</p>
+        <p style={{ marginTop: 20 }}>( ………………………………………………… )</p>
       </div>
     </div>
   );
