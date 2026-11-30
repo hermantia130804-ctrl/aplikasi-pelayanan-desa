@@ -33,7 +33,8 @@ export const MENU = {
         { name: "Struktur Organisasi", url: "/struktur-organisasi", icon: IconUsers, roles: A },
         { name: "Kegiatan Desa", url: "/berita-kegiatan", icon: IconNews, roles: AP },
         { name: "Kelola Perbaikan Desil", url: "/kelola-perbaikan-desil", icon: IconChartBar, roles: AP },
-
+        { name: "Kelola Cek Status Bansos", url: PATHS.KELOLA_CEK_BANSOS, icon: IconChartBar, roles: AP },
+        { name: "Ajukan Cek Status Bansos", url: PATHS.CEK_BANSOS_CREATE, icon: IconChartBar, roles: AP },
     ],
     USER: [
         { name: "Ajukan KTP", url: "/permohonan-ktp-mandiri/tambah", icon: IconChartBar, roles: RU },
