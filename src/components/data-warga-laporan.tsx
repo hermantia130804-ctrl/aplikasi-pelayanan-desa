@@ -99,6 +99,95 @@ const summarySections = [
   { key: 'datang' as const, label: 'DATANG' },
 ];
 
+// ===== Build print HTML dari laporanData (client-side, no server call) =====
+// Layout mengikuti template LAMPIT RT: judul + 3 tabel (umur kiri/kanan + ringkasan 8 section)
+// + kotak KETERANGAN PERUBAHAN PENDUDUK + tanda tangan. Print via window.print() di tab baru.
+// Tidak butuh LibreOffice / konversi server → jalan di Vercel + semua browser.
+function buildPrintHtml(data: LaporanData, keterangan: string): string {
+  const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const bulanName = BULAN[data.bulan - 1] ?? '';
+  const rtLabel = data.rtLabel ?? 'RT 001 RW 002';
+  const today = new Date().getDate();
+
+  // Left table: header + age rows (0-11 BLN + 1-38) + JUMLAH total
+  const leftRows = data.leftAges.map(item => {
+    const cls = item.label === 'JUMLAH' ? ' class="bold bg"' : '';
+    return `<tr><td${cls}>${esc(item.label)}</td><td${cls}>${item.l ?? ''}</td><td${cls}>${item.p ?? ''}</td></tr>`;
+  }).join('');
+  const leftTable = `<table><tr><th class="bg">USIA</th><th class="bg">L</th><th class="bg">P</th></tr>${leftRows}<tr><td class="bold bg">JUMLAH</td><td class="bold bg">${data.totalLeftL}</td><td class="bold bg">${data.totalLeftP}</td></tr></table>`;
+
+  // Right table: header + age rows (39-74 + 75+) + JUMLAH
+  const rightData = data.rightAges.filter(r => r.label !== 'JUMLAH');
+  const rightJumlah = data.rightAges.find(r => r.label === 'JUMLAH');
+  const rightRows = rightData.map(item =>
+    `<tr><td>${esc(item.label)}</td><td>${item.l ?? ''}</td><td>${item.p ?? ''}</td></tr>`
+  ).join('');
+  const rightTable = `<table><tr><th class="bg">USIA</th><th class="bg">L</th><th class="bg">P</th></tr>${rightRows}<tr><td class="bold bg">JUMLAH</td><td class="bold bg">${rightJumlah?.l || 0}</td><td class="bold bg">${rightJumlah?.p || 0}</td></tr></table>`;
+
+  // Summary: 8 sections stacked vertikal (label | L | P | JUMLAH)
+  const sumSections = summarySections.map(s => {
+    const item = data.summary[s.key];
+    return `<table class="sum-sec"><tr><td colspan="3" class="bg bold">${s.label}</td></tr><tr><td class="bg">L</td><td class="bg">P</td><td class="bg">JUMLAH</td></tr><tr><td>${item.l}</td><td>${item.p}</td><td class="bold">${item.l + item.p}</td></tr></table>`;
+  }).join('');
+
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Laporan_Bulanan_${bulanName}_${data.tahun}</title>
+<style>
+  @page { size: legal portrait; margin: 1.2cm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Times New Roman', Times, serif; font-size: 8pt; color: #000; margin: 0; padding: 8px; }
+  .title { text-align: center; margin-bottom: 6px; }
+  .title h1 { font-size: 10pt; font-weight: bold; margin: 0; letter-spacing: 0.3px; }
+  .title .sub { font-size: 9pt; margin: 1px 0; }
+  .tables { display: flex; gap: 8px; align-items: flex-start; justify-content: center; }
+  table { border-collapse: collapse; }
+  table td, table th { border: 0.5pt solid #000; padding: 1px 4px; text-align: center; font-size: 8pt; line-height: 1.15; font-weight: normal; }
+  th { font-weight: bold; }
+  .bold { font-weight: bold; }
+  .bg { background: #e5e5e5; }
+  .sum-sec { margin-bottom: 4px; }
+  .summary-wrap { display: flex; flex-direction: column; }
+  .ket { margin-top: 10px; border: 0.5pt solid #000; }
+  .ket-hdr { background: #e5e5e5; text-align: center; font-weight: bold; padding: 2px; border-bottom: 0.5pt solid #000; font-size: 8pt; }
+  .ket-body { padding: 4px; min-height: 48px; font-size: 8pt; white-space: pre-wrap; text-align: left; }
+  .sig { margin-top: 14px; text-align: right; font-size: 8pt; }
+  .sig-space { height: 34px; }
+  .hint { position: fixed; top: 4px; right: 8px; font: 10px sans-serif; color: #333; background: #fff; padding: 3px 8px; border: 1px solid #ccc; border-radius: 3px; z-index: 10; }
+  @media print { .hint { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+<div class="hint">Tekan Ctrl+P untuk cetak &middot; tutup tab ini setelah selesai</div>
+<div class="title">
+  <h1>LAPORAN DATA (LAHIR, MENINGGAL, PINDAH DAN DATANG) PENDUDUK</h1>
+  <div class="sub">DESA SUKAMAJU KECAMATAN CIBUNGBULANG KABUPATEN BOGOR</div>
+  <div class="sub">${esc(rtLabel)} BULAN ${bulanName} TAHUN ${data.tahun}</div>
+</div>
+<div class="tables">
+  ${leftTable}
+  ${rightTable}
+  <div class="summary-wrap">${sumSections}</div>
+</div>
+<div class="ket">
+  <div class="ket-hdr">KETERANGAN PERUBAHAN PENDUDUK</div>
+  <div class="ket-body">${esc(keterangan || '')}</div>
+</div>
+<div class="sig">
+  <div>CIBUNGBULANG, ${today} ${bulanName} ${data.tahun}</div>
+  <div>KETUA ${esc(rtLabel)}</div>
+  <div class="sig-space"></div>
+  <div>( ................................................ )</div>
+</div>
+<script>
+  (function(){ var d=function(){try{window.focus();window.print();}catch(e){}}; if(document.readyState==='complete'){setTimeout(d,300);}else{window.onload=function(){setTimeout(d,300);};} })();
+</script>
+</body>
+</html>`;
+}
+
 interface TabLaporanProps {
   isAdmin?: boolean;
   isActive?: boolean;
@@ -119,6 +208,7 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
   const [saveMsg, setSaveMsg] = useState('');
   const [keterangan, setKeterangan] = useState('');
   const [savingKeterangan, setSavingKeterangan] = useState(false);
+  const [cetakLoading, setCetakLoading] = useState(false);
 
   // Load saved list on mount
   const loadSavedLaporan = async () => {
@@ -261,324 +351,32 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
     s => s.bulan === parseInt(bulan) && s.tahun === parseInt(tahun)
   );
 
-  const cetakLaporan = () => {
+  // CETAK / PRINT — pakai HTML print (window.print) dengan layout LAMPIT.
+  // Data sudah ada di client state (laporanData) → bangun HTML print langsung,
+  // buka tab baru, auto-print. Tidak butuh server call / LibreOffice → jalan di Vercel.
+  const cetakLaporan = async () => {
     if (!laporanData) return;
-    const data = laporanData;
-    const b = BULAN[data.bulan - 1];
-
-    // Summary sections with their row positions (0-based from row 0 = header)
-    // Sesuai template: setiap section mulai setiap 6 rows (row 0=header, 1=first data)
-    // PENDUDUK(0), WAJIB KTP(6), KK(12), SEMENTARA(18), LAHIR(24), MATI(30), PINDAH(36), DATANG(42)
-    const summaries = [
-      { name: 'PENDUDUK', key: 'penduduk' as const, startRow: 0 },
-      { name: 'WAJIB KTP 17+', key: 'wajibKTP' as const, startRow: 6 },
-      { name: 'KARTU KELUARGA', key: 'kartuKeluarga' as const, startRow: 12 },
-      { name: 'PENDUDUK SEMENTARA', key: 'pendudukSementara' as const, startRow: 18 },
-      { name: 'LAHIR', key: 'lahir' as const, startRow: 24 },
-      { name: 'MATI', key: 'mati' as const, startRow: 30 },
-      { name: 'PINDAH', key: 'pindah' as const, startRow: 36 },
-      { name: 'DATANG', key: 'datang' as const, startRow: 42 },
-    ];
-
-    // Build summary row map — sesuai template Excel
-    // Setiap section: header(2 rows), K JUMLAH(3 rows), L/P(1 row), data(2 rows) = 6 rows total
-    // Pattern: row=n → header, row=n+1 → header cont, row=n+2 → L/P, row=n+3 → data, row=n+4 → data cont, row=n+5 → gap
-    const summaryMap: Record<number, { type: 'header' | 'sub' | 'data' | 'gap'; section?: typeof summaries[0]; rowspan?: number }> = {};
-    for (let s = 0; s < summaries.length; s++) {
-      const r = summaries[s].startRow;
-      summaryMap[r] = { type: 'header', section: summaries[s] };
-      summaryMap[r + 1] = { type: 'header', section: summaries[s] }; // part of merged header
-      summaryMap[r + 2] = { type: 'sub', section: summaries[s] };     // L/P
-      summaryMap[r + 3] = { type: 'data', section: summaries[s], rowspan: 2 }; // data (2 rows)
-      summaryMap[r + 4] = { type: 'data', section: summaries[s] };    // covered by rowspan
-      summaryMap[r + 5] = { type: 'gap' };
-    }
-
-    const totalRows = 40; // 1 header + 39 data rows
-    let html = '';
-
-    for (let i = 0; i < totalRows; i++) {
-      html += '<tr>';
-
-      // LEFT TABLE (columns 0-2)
-      if (i === 0) {
-        html += '<td class="hdr">USIA</td><td class="hdr">L</td><td class="hdr">P</td>';
-      } else {
-        const leftItem = data.leftAges[i - 1];
-        if (leftItem) {
-          const isJumlah = leftItem.label === 'JUMLAH';
-          html += `<td class="${isJumlah ? 'bld' : ''}">${leftItem.label}</td>`;
-          html += `<td class="${isJumlah ? 'bld' : ''}">${leftItem.l ?? ''}</td>`;
-          html += `<td class="${isJumlah ? 'bld' : ''}">${leftItem.p ?? ''}</td>`;
-        } else {
-          html += '<td></td><td></td><td></td>';
-        }
+    setCetakLoading(true);
+    try {
+      const html = buildPrintHtml(laporanData, keterangan);
+      const printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        // Popup diblokir — kasih pesan, user enable popup lalu klik Cetak lagi.
+        setSaveMsg('Popup diblokir browser. Izinkan popup untuk situs ini lalu klik Cetak lagi.');
+        return;
       }
-
-      // Spacer column
-      html += '<td class="spacer"></td>';
-
-      // RIGHT TABLE (columns 4-6)
-      if (i === 0) {
-        html += '<td class="hdr">USIA</td><td class="hdr">L</td><td class="hdr">P</td>';
-      } else if (i === 38) {
-        // JUMLAH row (span 2 rows)
-        const jumlah = data.rightAges.find(r => r.label === 'JUMLAH');
-        html += `<td class="bld" rowspan="2">JUMLAH</td>`;
-        html += `<td class="bld" rowspan="2">${jumlah?.l || 0}</td>`;
-        html += `<td class="bld" rowspan="2">${jumlah?.p || 0}</td>`;
-      } else if (i === 39) {
-        // Row 39: covered by JUMLAH rowspan - skip right columns
-        // But we still need to render the left columns above, so this is fine
-      } else {
-        const rightIdx = i - 1;
-        if (rightIdx < data.rightAges.length) {
-          const rightItem = data.rightAges[rightIdx];
-          if (rightItem.label !== 'JUMLAH') {
-            html += `<td>${rightItem.label}</td>`;
-            html += `<td>${rightItem.l ?? ''}</td>`;
-            html += `<td>${rightItem.p ?? ''}</td>`;
-          } else {
-            html += '<td></td><td></td><td></td>';
-          }
-        } else {
-          html += '<td></td><td></td><td></td>';
-        }
-      }
-
-      // Spacer column
-      html += '<td class="spacer"></td>';
-
-      // SUMMARY TABLE (columns 8-10: Label, L/P, Jumlah)
-      // Pattern sesuai template: header(2 rows merged), L/P(1 row), data(2 rows merged), JUMLAH(3 rows merged)
-      if (i === 39) {
-        // Last row
-        const sm = summaryMap[i];
-        if (sm && sm.type === 'data' && sm.rowspan === 2) {
-          const s = sm.section!;
-          const d = data.summary[s.key];
-          html += `<td class="bld" rowspan="2">${d.l}</td>`;
-          html += `<td class="bld" rowspan="2">${d.p}</td>`;
-          html += `<td class="bld" rowspan="2">${d.l + d.p}</td>`;
-        } else if (sm && sm.type === 'gap') {
-          html += '<td class="gap"></td><td class="gap"></td><td class="gap"></td>';
-        } else {
-          html += '<td></td><td></td><td></td>';
-        }
-      } else {
-        const sm = summaryMap[i];
-        if (!sm) {
-          html += '<td></td><td></td><td></td>';
-        } else if (sm.type === 'header') {
-          const s = sm.section!;
-          // First row of header: merge 2 rows for label, 3 rows for JUMLAH
-          if (i === s.startRow) {
-            html += `<td class="shdr" colspan="2" rowspan="2">${s.name}</td>`;
-            html += `<td class="shdr" rowspan="3">JUMLAH</td>`;
-          }
-          // Second row: cells covered by rowspan — skip
-        } else if (sm.type === 'sub') {
-          // L/P row
-          html += '<td class="shdr">L</td><td class="shdr">P</td><td></td>';
-        } else if (sm.type === 'data') {
-          const s = sm.section!;
-          const d = data.summary[s.key];
-          if (sm.rowspan === 2) {
-            html += `<td class="bld" rowspan="2">${d.l}</td>`;
-            html += `<td class="bld" rowspan="2">${d.p}</td>`;
-            html += `<td class="bld" rowspan="2">${d.l + d.p}</td>`;
-          }
-        } else if (sm.type === 'gap') {
-          html += '<td class="gap"></td><td class="gap"></td><td class="gap"></td>';
-        }
-      }
-
-      html += '</tr>';
+      printWindow.document.open();
+      printWindow.document.write(html);
+      printWindow.document.close();
+      setSaveMsg('');
+    } catch (error) {
+      console.error('Cetak error:', error);
+      setSaveMsg('Terjadi kesalahan saat mencetak. Coba lagi.');
+    } finally {
+      setCetakLoading(false);
     }
-
-    const escHtml = (str: string) => str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-
-    const printWindow = window.open('', '_blank', 'width=1000,height=800');
-    if (!printWindow) return;
-
-    printWindow.document.write(`<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8">
-  <title>Laporan Bulanan ${b} ${data.tahun}</title>
-  <style>
-    @page {
-      size: legal;
-      margin: 8mm;
-    }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body {
-      font-family: 'Times New Roman', Times, serif;
-      font-size: 8pt;
-      color: #000;
-      height: 100%;
-      overflow: hidden;
-    }
-    .page {
-      width: 100%;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
-    .title-section {
-      text-align: center;
-      margin-bottom: 4px;
-      flex-shrink: 0;
-    }
-    .title-section .t1 {
-      font-size: 10pt;
-      font-weight: bold;
-      letter-spacing: 0.5px;
-    }
-    .title-section .t2, .title-section .t3 {
-      font-size: 9pt;
-      line-height: 1.2;
-    }
-    .table-wrapper {
-      flex: 1;
-      min-height: 0;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-    }
-    table colgroup col:nth-child(1) { width: 12%; }
-    table colgroup col:nth-child(2) { width: 5%; }
-    table colgroup col:nth-child(3) { width: 5%; }
-    table colgroup col:nth-child(4) { width: 2%; }
-    table colgroup col:nth-child(5) { width: 8%; }
-    table colgroup col:nth-child(6) { width: 5%; }
-    table colgroup col:nth-child(7) { width: 5%; }
-    table colgroup col:nth-child(8) { width: 2%; }
-    table colgroup col:nth-child(9) { width: 22%; }
-    table colgroup col:nth-child(10) { width: 8%; }
-    table colgroup col:nth-child(11) { width: 8%; }
-    td {
-      border: 1px solid #000;
-      padding: 0 2px;
-      text-align: center;
-      vertical-align: middle;
-      font-size: 7pt;
-      height: 13px;
-      line-height: 13px;
-    }
-    td.hdr {
-      font-weight: bold;
-      background-color: #d9d9d9;
-      font-size: 7pt;
-    }
-    td.shdr {
-      font-weight: bold;
-      background-color: #d9d9d9;
-      font-size: 7pt;
-      border: 1px solid #000;
-    }
-    td.bld {
-      font-weight: bold;
-      font-size: 7pt;
-    }
-    td.gap {
-      border: none;
-      height: 3px;
-      padding: 0;
-    }
-    td.spacer {
-      border: none;
-      padding: 0;
-      width: 10px;
-    }
-    .bottom-section {
-      display: flex;
-      gap: 8mm;
-      margin-top: 4px;
-      flex-shrink: 0;
-    }
-    .keterangan-section {
-      flex: 1;
-      border: 1px solid #000;
-    }
-    .keterangan-section .ket-header {
-      background-color: #d9d9d9;
-      font-weight: bold;
-      text-align: center;
-      padding: 2px;
-      border-bottom: 1px solid #000;
-      font-size: 8pt;
-    }
-    .keterangan-section .ket-body {
-      padding: 3px 4px;
-      height: 35px;
-      font-size: 7pt;
-      overflow: hidden;
-    }
-    .signature {
-      width: 140px;
-      text-align: center;
-      font-size: 8pt;
-      flex-shrink: 0;
-    }
-    .signature .sig-name {
-      margin-top: 30px;
-      font-weight: bold;
-      text-decoration: underline;
-    }
-    @media print {
-      html, body { overflow: visible; height: auto; }
-      .page { height: auto; }
-      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .no-print { display: none !important; }
-    }
-  </style>
-</head>
-<body>
-  <div class="page">
-    <div class="title-section">
-      <div class="t1">LAPORAN DATA (LAHIR, MENINGGAL, PINDAH DAN DATANG) PENDUDUK</div>
-      <div class="t2">DESA SUKAMAJU KECAMATAN CIBUNGBULANG KABUPATEN BOGOR</div>
-      <div class="t3">${data.rtLabel ?? "RT 001 RW 002"} BULAN ${b} TAHUN ${data.tahun}</div>
-    </div>
-
-    <div class="table-wrapper">
-      <table>
-        <colgroup>
-          <col /><col /><col /><col />
-          <col /><col /><col /><col />
-          <col /><col /><col />
-        </colgroup>
-        <tbody>
-          ${html}
-        </tbody>
-      </table>
-    </div>
-
-    <div class="bottom-section">
-      <div class="keterangan-section">
-        <div class="ket-header">KETERANGAN PERUBAHAN PENDUDUK</div>
-        <div class="ket-body">${escHtml(keterangan) || '&nbsp;'}</div>
-      </div>
-
-      <div class="signature">
-        <div>CIBUNGBULANG, .....................</div>
-        <div class="sig-name">KETUA ${data.rtLabel ?? "RT 001 RW 002"}</div>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    window.onload = function() {
-      window.print();
-    }
-  </script>
-</body>
-</html>`);
-    printWindow.document.close();
   };
+
 
   const cellClass = 'border border-gray-400 px-1 py-[1px] text-center text-[11px]';
   const headerCellClass = 'border border-gray-400 px-1 py-[1px] text-center text-[11px] font-semibold bg-gray-100';
@@ -802,9 +600,9 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
                     Unduh Excel
                   </Button>
                 )}
-                <Button variant="outline" onClick={cetakLaporan} className="border-emerald-400 text-emerald-700 hover:bg-emerald-50">
-                  <Printer className="h-4 w-4 mr-1" />
-                  Cetak
+                <Button variant="outline" onClick={cetakLaporan} disabled={cetakLoading} className="border-emerald-400 text-emerald-700 hover:bg-emerald-50">
+                  {cetakLoading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Printer className="h-4 w-4 mr-1" />}
+                  {cetakLoading ? 'Menyiapkan...' : 'Cetak'}
                 </Button>
               </>
             )}
