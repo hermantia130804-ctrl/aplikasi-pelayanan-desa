@@ -11,6 +11,8 @@ import { Edit, ExternalLink, FileText } from "lucide-react";
 import Link from "next/link";
 import { PermohonanPindahFollowUpModal } from "./permohonan-pindah-follow-up-modal";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 type PermohonanPindahWithUser = PermohonanPindah & {
   user: {
     userId: string;
@@ -96,7 +98,7 @@ export function PermohonanPindahDetail({ permohonan }: PermohonanPindahDetailPro
             </div>
             <div className="space-y-2">
               <p className="text-sm font-medium text-muted-foreground">Tanggal Dibuat</p>
-              <p className="font-medium">{format(permohonan.createdAt, "dd MMMM yyyy", { locale: id })}</p>
+              <p className="font-medium">{format(permohonan.createdAt, "dd MMMM yyyy", { locale: idLocale })}</p>
             </div>
           </div>
 

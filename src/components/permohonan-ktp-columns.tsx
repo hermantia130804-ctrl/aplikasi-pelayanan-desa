@@ -13,6 +13,8 @@ import { PermohonanKTPColumnHeader } from "./permohonan-ktp-column-header";
 import { EyeIcon, PencilIcon } from "lucide-react";
 import { PermohonanKTPDeleteModal } from "./permohonan-ktp-delete-modal";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export const permohonanKTPColumns: ColumnDef<PermohonanKTP>[] = [
   {
     accessorKey: "nik",
@@ -72,7 +74,7 @@ export const permohonanKTPColumns: ColumnDef<PermohonanKTP>[] = [
     header: () => PermohonanKTPColumnHeader({ accessorKey: "createdAt", title: "Tanggal Dibuat" }),
     cell: ({ row }) => {
       const date = row.getValue("createdAt") as Date;
-      return format(date, "dd MMMM yyyy", { locale: id });
+      return format(date, "dd MMMM yyyy", { locale: idLocale });
     },
   },
   {

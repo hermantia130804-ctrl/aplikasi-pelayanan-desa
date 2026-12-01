@@ -38,6 +38,8 @@ import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import Link from "next/link";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 type PermohonanSKTMUpdateFormProps = {
   permohonanSKTM: PermohonanSKTM;
 };
@@ -202,7 +204,7 @@ export const PermohonanSKTMUpdateForm = ({ permohonanSKTM }: PermohonanSKTMUpdat
                           )}
                         >
                           {field.value ? (
-                            format(field.value, "dd/MM/yyyy", { locale: id })
+                            format(field.value, "dd/MM/yyyy", { locale: idLocale })
                           ) : (
                             <span>Pilih tanggal lahir</span>
                           )}

@@ -6,6 +6,8 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export const dynamic = "force-dynamic";
 
 const badgeVarian: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
@@ -51,7 +53,7 @@ export default async function PerbaikanDesilPage() {
                                     <div>
                                         <p className="font-bold">{d.nomorPermohonan}</p>
                                         <p className="text-sm text-muted-foreground">
-                                            KK a.n. {d.namaKk} · {d.jumlahAnggota} anggota · Diajukan {format(d.createdAt, "dd MMMM yyyy", { locale: id })}
+                                            KK a.n. {d.namaKk} · {d.jumlahAnggota} anggota · Diajukan {format(d.createdAt, "dd MMMM yyyy", { locale: idLocale })}
                                         </p>
                                     </div>
                                     <Badge variant={badgeVarian[d.statusPermohonan] ?? "outline"}>

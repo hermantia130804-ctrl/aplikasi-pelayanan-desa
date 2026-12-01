@@ -40,6 +40,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 type CreatePermohonanSKDFormData = z.infer<typeof createPermohonanSKDSchema>;
 
 export function PermohonanSKDCreateForm() {
@@ -197,7 +199,7 @@ export function PermohonanSKDCreateForm() {
                             )}
                           >
                             {field.value ? (
-                              format(field.value, "dd MMMM yyyy", { locale: id })
+                              format(field.value, "dd MMMM yyyy", { locale: idLocale })
                             ) : (
                               <span>Pilih tanggal lahir</span>
                             )}
@@ -313,7 +315,7 @@ export function PermohonanSKDCreateForm() {
                           )}
                         >
                           {field.value ? (
-                            format(field.value, "dd MMMM yyyy", { locale: id })
+                            format(field.value, "dd MMMM yyyy", { locale: idLocale })
                           ) : (
                             <span>Pilih tanggal kedaluwarsa</span>
                           )}

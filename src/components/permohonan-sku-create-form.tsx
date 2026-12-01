@@ -41,6 +41,8 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export function PermohonanSKUCreateForm() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -152,7 +154,7 @@ export function PermohonanSKUCreateForm() {
                           )}
                         >
                           {field.value ? (
-                            format(field.value, "dd MMMM yyyy", { locale: id })
+                            format(field.value, "dd MMMM yyyy", { locale: idLocale })
                           ) : (
                             <span>Pilih tanggal lahir</span>
                           )}
@@ -291,7 +293,7 @@ export function PermohonanSKUCreateForm() {
                           )}
                         >
                           {field.value ? (
-                            format(field.value, "dd MMMM yyyy", { locale: id })
+                            format(field.value, "dd MMMM yyyy", { locale: idLocale })
                           ) : (
                             <span>Pilih tanggal kadaluarsa</span>
                           )}

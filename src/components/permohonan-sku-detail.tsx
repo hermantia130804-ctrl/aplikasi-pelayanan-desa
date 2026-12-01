@@ -12,6 +12,8 @@ import Link from "next/link";
 import { PermohonanSKUFollowUpModal } from "./permohonan-sku-follow-up-modal";
 import { ZoomableImage } from "@/components/zoomable-image";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 type PermohonanSKUWithUser = PermohonanSKU & {
   user: {
     userId: string;
@@ -87,7 +89,7 @@ export function PermohonanSKUDetail({ permohonan }: PermohonanSKUDetailProps) {
                 Tanggal Dibuat
               </label>
               <p className="font-medium">
-                {format(permohonan.createdAt, "dd MMMM yyyy, HH:mm", { locale: id })}
+                {format(permohonan.createdAt, "dd MMMM yyyy, HH:mm", { locale: idLocale })}
               </p>
             </div>
             <div>
@@ -95,7 +97,7 @@ export function PermohonanSKUDetail({ permohonan }: PermohonanSKUDetailProps) {
                 Tanggal Kadaluarsa
               </label>
               <p className="font-medium">
-                {format(permohonan.expiresAt, "dd MMMM yyyy", { locale: id })}
+                {format(permohonan.expiresAt, "dd MMMM yyyy", { locale: idLocale })}
               </p>
             </div>
             {permohonan.catatan && (
@@ -132,7 +134,7 @@ export function PermohonanSKUDetail({ permohonan }: PermohonanSKUDetailProps) {
                 Tempat, Tanggal Lahir
               </label>
               <p className="font-medium">
-                {permohonan.tempatLahir}, {format(permohonan.tanggalLahir, "dd MMMM yyyy", { locale: id })}
+                {permohonan.tempatLahir}, {format(permohonan.tanggalLahir, "dd MMMM yyyy", { locale: idLocale })}
               </p>
             </div>
             <div>

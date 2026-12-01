@@ -14,6 +14,8 @@ import { useState } from "react";
 import { PermohonanSKLUpdateStatusModal } from "./permohonan-skl-update-status-modal";
 import { ZoomableImage } from "@/components/zoomable-image";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export type PermohonanSKLDetailProps = {
   permohonanSKL: PermohonanSKL;
 };
@@ -104,8 +106,8 @@ export function PermohonanSKLDetail({ permohonanSKL }: PermohonanSKLDetailProps)
                 </Badge>
               } 
             />
-            <DetailRow label="Tanggal Dibuat" value={format(createdAt, "dd MMMM yyyy HH:mm", { locale: id })} />
-            <DetailRow label="Terakhir Diperbarui" value={format(updatedAt, "dd MMMM yyyy HH:mm", { locale: id })} />
+            <DetailRow label="Tanggal Dibuat" value={format(createdAt, "dd MMMM yyyy HH:mm", { locale: idLocale })} />
+            <DetailRow label="Terakhir Diperbarui" value={format(updatedAt, "dd MMMM yyyy HH:mm", { locale: idLocale })} />
             {catatan && <DetailRow label="Catatan" value={catatan} />}
           </CardContent>
         </Card>
@@ -119,7 +121,7 @@ export function PermohonanSKLDetail({ permohonanSKL }: PermohonanSKLDetailProps)
             <DetailRow label="Nama Lengkap" value={nama} />
             <DetailRow label="Jenis Kelamin" value={jenisKelamin === "LAKI_LAKI" ? "Laki-laki" : "Perempuan"} />
             <DetailRow label="Tempat Lahir" value={tempatLahir} />
-            <DetailRow label="Tanggal Lahir" value={format(tanggalLahir, "dd MMMM yyyy", { locale: id })} />
+            <DetailRow label="Tanggal Lahir" value={format(tanggalLahir, "dd MMMM yyyy", { locale: idLocale })} />
             <DetailRow label="Alamat" value={alamat} />
           </CardContent>
         </Card>
@@ -134,7 +136,7 @@ export function PermohonanSKLDetail({ permohonanSKL }: PermohonanSKLDetailProps)
             <DetailRow label="NIK Ayah" value={nikAyah} />
             <DetailRow label="Pekerjaan" value={pekerjaanAyah} />
             <DetailRow label="Tempat Lahir" value={tempatLahirAyah} />
-            <DetailRow label="Tanggal Lahir" value={format(tanggalLahirAyah, "dd MMMM yyyy", { locale: id })} />
+            <DetailRow label="Tanggal Lahir" value={format(tanggalLahirAyah, "dd MMMM yyyy", { locale: idLocale })} />
             <DetailRow label="Agama" value={agamaAyah} />
           </CardContent>
         </Card>
@@ -149,7 +151,7 @@ export function PermohonanSKLDetail({ permohonanSKL }: PermohonanSKLDetailProps)
             <DetailRow label="NIK Ibu" value={nikIbu} />
             <DetailRow label="Pekerjaan" value={pekerjaanIbu} />
             <DetailRow label="Tempat Lahir" value={tempatLahirIbu} />
-            <DetailRow label="Tanggal Lahir" value={format(tanggalLahirIbu, "dd MMMM yyyy", { locale: id })} />
+            <DetailRow label="Tanggal Lahir" value={format(tanggalLahirIbu, "dd MMMM yyyy", { locale: idLocale })} />
             <DetailRow label="Agama" value={agamaIbu} />
           </CardContent>
         </Card>

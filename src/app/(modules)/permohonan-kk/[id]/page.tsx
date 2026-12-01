@@ -8,6 +8,8 @@ import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { ZoomableImage } from "@/components/zoomable-image";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export const dynamic = "force-dynamic";
 
 function Row({ label, value }: { label: string; value?: string | null }) {
@@ -46,7 +48,7 @@ export default async function DetailKKAdminPage({ params }: { params: Promise<{ 
                                     <Badge variant="outline" className={status.className}>{status.label}</Badge>
                                     <Badge variant="default">{data.alasanPermohonan}</Badge>
                                     <span className="text-xs text-muted-foreground">
-                                        {data.nomorPermohonan ?? "Nomor belum tersedia"} • {format(data.createdAt, "dd MMM yyyy", { locale: id })}
+                                        {data.nomorPermohonan ?? "Nomor belum tersedia"} • {format(data.createdAt, "dd MMM yyyy", { locale: idLocale })}
                                     </span>
                                 </div>
                             </div>

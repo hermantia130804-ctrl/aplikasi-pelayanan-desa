@@ -9,6 +9,8 @@ import { redirect } from "next/navigation";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -53,7 +55,7 @@ export default async function DetailPermohonanSayaKKPage({ params }: { params: P
                         <div>
                             <h1 className="text-2xl font-bold">Detail Permohonan KK</h1>
                             <p className="text-sm text-muted-foreground">
-                                {data.nomorPermohonan ?? "Nomor belum tersedia"} • Diajukan {format(data.createdAt, "dd MMMM yyyy", { locale: id })}
+                                {data.nomorPermohonan ?? "Nomor belum tersedia"} • Diajukan {format(data.createdAt, "dd MMMM yyyy", { locale: idLocale })}
                             </p>
                         </div>
                         <Badge variant="outline" className={status.className + " w-fit text-sm"}>{status.label}</Badge>

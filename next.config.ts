@@ -24,7 +24,6 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "10mb",
     },
-    serverExternalPackages: ["date-fns"],
   },
 };
 

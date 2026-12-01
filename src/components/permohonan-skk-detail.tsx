@@ -12,6 +12,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PermohonanSKKFollowUpModal } from "./permohonan-skk-follow-up-modal";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export type PermohonanSKKDetailProps = {
   permohonanSKK: PermohonanSKK;
 };
@@ -88,7 +90,7 @@ export function PermohonanSKKDetail({ permohonanSKK }: PermohonanSKKDetailProps)
                 Tanggal Dibuat
               </label>
               <p className="font-medium">
-                {format(permohonanSKK.createdAt, "dd MMMM yyyy, HH:mm", { locale: id })}
+                {format(permohonanSKK.createdAt, "dd MMMM yyyy, HH:mm", { locale: idLocale })}
               </p>
             </div>
             <div>
@@ -96,7 +98,7 @@ export function PermohonanSKKDetail({ permohonanSKK }: PermohonanSKKDetailProps)
                 Terakhir Diperbarui
               </label>
               <p className="font-medium">
-                {format(permohonanSKK.updatedAt, "dd MMMM yyyy, HH:mm", { locale: id })}
+                {format(permohonanSKK.updatedAt, "dd MMMM yyyy, HH:mm", { locale: idLocale })}
               </p>
             </div>
           </CardContent>
@@ -147,7 +149,7 @@ export function PermohonanSKKDetail({ permohonanSKK }: PermohonanSKKDetailProps)
               </label>
               <p className="font-medium">
                 {permohonanSKK.tanggalMeninggal
-                  ? format(permohonanSKK.tanggalMeninggal, "dd MMMM yyyy", { locale: id })
+                  ? format(permohonanSKK.tanggalMeninggal, "dd MMMM yyyy", { locale: idLocale })
                   : "-"}
               </p>
             </div>

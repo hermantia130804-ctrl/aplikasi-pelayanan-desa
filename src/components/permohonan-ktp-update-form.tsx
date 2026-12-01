@@ -37,6 +37,8 @@ import { ArrowLeftIcon, CalendarIcon, CheckCircle2 } from "lucide-react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 type PermohonanKTPUpdateFormProps = {
   permohonanKTP: PermohonanKTP;
 };
@@ -156,7 +158,7 @@ export const PermohonanKTPUpdateForm = ({ permohonanKTP }: PermohonanKTPUpdateFo
                           )}
                         >
                           {field.value ? (
-                            format(field.value, "dd MMMM yyyy", { locale: id })
+                            format(field.value, "dd MMMM yyyy", { locale: idLocale })
                           ) : (
                             <span>Pilih tanggal lahir</span>
                           )}

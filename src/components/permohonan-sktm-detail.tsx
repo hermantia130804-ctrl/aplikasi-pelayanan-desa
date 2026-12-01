@@ -14,6 +14,8 @@ import { useState } from "react";
 import { PermohonanSKTMUpdateStatusModal } from "./permohonan-sktm-update-status-modal";
 import { ZoomableImage } from "@/components/zoomable-image";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export type PermohonanSKTMDetailProps = {
   permohonanSKTM: PermohonanSKTM;
 };
@@ -76,11 +78,11 @@ export function PermohonanSKTMDetail({ permohonanSKTM }: PermohonanSKTMDetailPro
           {statusPermohonan}
         </Badge>
         <span className="text-sm text-muted-foreground">
-          Dibuat: {format(createdAt, "dd/MM/yyyy HH:mm", { locale: id })}
+          Dibuat: {format(createdAt, "dd/MM/yyyy HH:mm", { locale: idLocale })}
         </span>
         {updatedAt && (
           <span className="text-sm text-muted-foreground">
-            • Diperbarui: {format(updatedAt, "dd/MM/yyyy HH:mm", { locale: id })}
+            • Diperbarui: {format(updatedAt, "dd/MM/yyyy HH:mm", { locale: idLocale })}
           </span>
         )}
       </div>
@@ -114,7 +116,7 @@ export function PermohonanSKTMDetail({ permohonanSKTM }: PermohonanSKTMDetailPro
             </div>
             <div>
               <label className="text-sm font-medium text-muted-foreground">Tanggal Lahir</label>
-              <p className="text-sm">{format(tanggalLahir, "dd/MM/yyyy", { locale: id })}</p>
+              <p className="text-sm">{format(tanggalLahir, "dd/MM/yyyy", { locale: idLocale })}</p>
             </div>
           </div>
           <div>

@@ -12,6 +12,8 @@ import { id } from "date-fns/locale";
 import Link from "next/link";
 import { Badge } from "./ui/badge";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export const permohonanSKKColumns: ColumnDef<PermohonanSKK>[] = [
   {
     accessorKey: "nomorPermohonan",
@@ -78,7 +80,7 @@ export const permohonanSKKColumns: ColumnDef<PermohonanSKK>[] = [
       const tanggalMeninggal = row.getValue("tanggalMeninggal") as Date;
       return (
         <div className="text-sm">
-          {tanggalMeninggal ? format(tanggalMeninggal, "dd/MM/yyyy", { locale: id }) : "-"}
+          {tanggalMeninggal ? format(tanggalMeninggal, "dd/MM/yyyy", { locale: idLocale }) : "-"}
         </div>
       );
     },
@@ -92,7 +94,7 @@ export const permohonanSKKColumns: ColumnDef<PermohonanSKK>[] = [
       const createdAt = row.getValue("createdAt") as Date;
       return (
         <div className="text-sm text-muted-foreground">
-          {format(createdAt, "dd/MM/yyyy HH:mm", { locale: id })}
+          {format(createdAt, "dd/MM/yyyy HH:mm", { locale: idLocale })}
         </div>
       );
     },

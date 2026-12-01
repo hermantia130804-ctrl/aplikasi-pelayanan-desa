@@ -10,6 +10,8 @@ import { redirect } from "next/navigation";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -78,7 +80,7 @@ export default async function PermohonanSayaPage() {
                                                     KTP {item.jenisPermohonanKTP.toLowerCase()} • {item.nama} • NIK {item.nik}
                                                 </p>
                                                 <p className="text-xs text-muted-foreground">
-                                                    Diajukan {format(item.createdAt, "dd MMMM yyyy HH:mm", { locale: id })}
+                                                    Diajukan {format(item.createdAt, "dd MMMM yyyy HH:mm", { locale: idLocale })}
                                                 </p>
                                                 {item.catatan && (
                                                     <p className="mt-1 rounded-md bg-muted p-2 text-xs">

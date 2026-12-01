@@ -13,6 +13,8 @@ import { id } from "date-fns/locale";
 import { PermohonanSKDColumnHeader } from "./permohonan-skd-column-header";
 import { PermohonanSKDDeleteModal } from "./permohonan-skd-delete-modal";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 type PermohonanSKDWithUser = PermohonanSKD & {
   user: {
     userId: string;
@@ -106,7 +108,7 @@ export const permohonanSKDColumns: ColumnDef<PermohonanSKDWithUser>[] = [
     ),
     cell: ({ row }) => {
       const date = row.getValue("createdAt") as Date;
-      return <div className="text-sm">{format(date, "dd MMM yyyy", { locale: id })}</div>;
+      return <div className="text-sm">{format(date, "dd MMM yyyy", { locale: idLocale })}</div>;
     },
   },
   {

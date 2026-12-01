@@ -12,6 +12,8 @@ import Link from "next/link";
 import { PermohonanSKLColumnHeader } from "./permohonan-skl-column-header";
 import { PermohonanSKLDeleteModal } from "./permohonan-skl-delete-modal";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export const permohonanSKLColumns: ColumnDef<PermohonanSKL>[] = [
   // Nomor Permohonan
   {
@@ -32,7 +34,7 @@ export const permohonanSKLColumns: ColumnDef<PermohonanSKL>[] = [
     id: "tempatTanggalLahir",
     cell: ({ row }) => {
       const { tempatLahir, tanggalLahir } = row.original;
-      return `${tempatLahir}, ${format(tanggalLahir, "dd/MM/yyyy", { locale: id })}`;
+      return `${tempatLahir}, ${format(tanggalLahir, "dd/MM/yyyy", { locale: idLocale })}`;
     },
   },
   // Nama Ayah
@@ -70,7 +72,7 @@ export const permohonanSKLColumns: ColumnDef<PermohonanSKL>[] = [
     accessorKey: "createdAt",
     header: () => PermohonanSKLColumnHeader({ accessorKey: "createdAt", title: "Tanggal Dibuat" }),
     cell: ({ row }) => {
-      return format(row.original.createdAt, "dd/MM/yyyy HH:mm", { locale: id });
+      return format(row.original.createdAt, "dd/MM/yyyy HH:mm", { locale: idLocale });
     },
   },
   {

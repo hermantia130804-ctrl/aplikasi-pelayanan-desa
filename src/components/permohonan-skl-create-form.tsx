@@ -36,6 +36,8 @@ import { ArrowLeftIcon, CalendarIcon, CheckCircle2 } from "lucide-react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export const PermohonanSKLCreateForm = () => {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
@@ -186,7 +188,7 @@ export const PermohonanSKLCreateForm = () => {
                                                         )}
                                                     >
                                                         {field.value ? (
-                                                            format(field.value, "dd/MM/yyyy", { locale: id })
+                                                            format(field.value, "dd/MM/yyyy", { locale: idLocale })
                                                         ) : (
                                                             <span>Pilih tanggal</span>
                                                         )}
@@ -341,7 +343,7 @@ export const PermohonanSKLCreateForm = () => {
                                                         )}
                                                     >
                                                         {field.value ? (
-                                                            format(field.value, "dd/MM/yyyy", { locale: id })
+                                                            format(field.value, "dd/MM/yyyy", { locale: idLocale })
                                                         ) : (
                                                             <span>Pilih tanggal</span>
                                                         )}
@@ -482,7 +484,7 @@ export const PermohonanSKLCreateForm = () => {
                                                         )}
                                                     >
                                                         {field.value ? (
-                                                            format(field.value, "dd/MM/yyyy", { locale: id })
+                                                            format(field.value, "dd/MM/yyyy", { locale: idLocale })
                                                         ) : (
                                                             <span>Pilih tanggal</span>
                                                         )}

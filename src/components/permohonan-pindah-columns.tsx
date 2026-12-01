@@ -18,6 +18,8 @@ import Link from "next/link";
 import { PermohonanPindahColumnHeader } from "./permohonan-pindah-column-header";
 import { PermohonanPindahDeleteModal } from "./permohonan-pindah-delete-modal";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 type PermohonanPindahWithUser = PermohonanPindah & {
   user: {
     userId: string;
@@ -123,7 +125,7 @@ export const permohonanPindahColumns: ColumnDef<PermohonanPindahWithUser>[] = [
       const date = row.getValue("createdAt") as Date;
       return (
         <div className="text-sm">
-          {format(date, "dd MMMM yyyy", { locale: id })}
+          {format(date, "dd MMMM yyyy", { locale: idLocale })}
         </div>
       );
     },

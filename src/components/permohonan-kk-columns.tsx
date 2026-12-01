@@ -11,6 +11,8 @@ import { EyeIcon, PencilIcon } from "lucide-react";
 import { PermohonanKTPColumnHeader } from "./permohonan-ktp-column-header";
 import { PermohonanKKDeleteButton } from "./permohonan-kk-delete-button";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export const permohonanKKColumns: ColumnDef<PermohonanKK>[] = [
   {
     accessorKey: "nik",
@@ -68,7 +70,7 @@ export const permohonanKKColumns: ColumnDef<PermohonanKK>[] = [
     header: () => PermohonanKTPColumnHeader({ accessorKey: "createdAt", title: "Tanggal Dibuat" }),
     cell: ({ row }) => {
       const date = row.getValue("createdAt") as Date;
-      return format(date, "dd MMMM yyyy", { locale: id });
+      return format(date, "dd MMMM yyyy", { locale: idLocale });
     },
   },
   {

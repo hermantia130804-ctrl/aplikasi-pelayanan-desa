@@ -12,6 +12,8 @@ import Link from "next/link";
 import { PermohonanSKDFollowUpModal } from "./permohonan-skd-follow-up-modal";
 import { ZoomableImage } from "@/components/zoomable-image";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 type PermohonanSKDWithUser = PermohonanSKD & {
   user: {
     userId: string;
@@ -77,17 +79,17 @@ export function PermohonanSKDDetail({ permohonan }: PermohonanSKDDetailProps) {
 
             <div>
               <label className="text-sm font-medium text-muted-foreground">Tanggal Dibuat</label>
-              <p className="mt-1">{format(permohonan.createdAt, "dd MMMM yyyy 'pukul' HH:mm", { locale: id })}</p>
+              <p className="mt-1">{format(permohonan.createdAt, "dd MMMM yyyy 'pukul' HH:mm", { locale: idLocale })}</p>
             </div>
 
             <div>
               <label className="text-sm font-medium text-muted-foreground">Terakhir Diupdate</label>
-              <p className="mt-1">{format(permohonan.updatedAt, "dd MMMM yyyy 'pukul' HH:mm", { locale: id })}</p>
+              <p className="mt-1">{format(permohonan.updatedAt, "dd MMMM yyyy 'pukul' HH:mm", { locale: idLocale })}</p>
             </div>
 
             <div>
               <label className="text-sm font-medium text-muted-foreground">Tanggal Kedaluwarsa</label>
-              <p className="mt-1">{format(permohonan.expiresAt, "dd MMMM yyyy", { locale: id })}</p>
+              <p className="mt-1">{format(permohonan.expiresAt, "dd MMMM yyyy", { locale: idLocale })}</p>
             </div>
 
             <div>
@@ -131,7 +133,7 @@ export function PermohonanSKDDetail({ permohonan }: PermohonanSKDDetailProps) {
               </div>
               <div>
                 <label className="text-sm font-medium text-muted-foreground">Tanggal Lahir</label>
-                <p className="mt-1">{format(permohonan.tanggalLahir, "dd MMMM yyyy", { locale: id })}</p>
+                <p className="mt-1">{format(permohonan.tanggalLahir, "dd MMMM yyyy", { locale: idLocale })}</p>
               </div>
             </div>
 

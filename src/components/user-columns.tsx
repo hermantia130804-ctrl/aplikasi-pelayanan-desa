@@ -14,6 +14,8 @@ import { UserDeleteModal } from "./user-delete-modal";
 import { UserUpdateRole } from "./user-update-role";
 import { UserUpdateStatus } from "./user-update-status";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 // Helper: ambil inisial nama sebagai fallback avatar (contoh: "Herman Gozali" -> "HG")
 const parseNameFallback = (name: string) => {
   const parts = name.trim().split(/\s+/);
@@ -90,7 +92,7 @@ export const userColumns: ColumnDef<Omit<User, "password">>[] = [
     header: () => UserColumnHeader({ accessorKey: "verifiedAt", title: "Verifikasi Pada" }),
     cell: ({ row }) => {
       const date = row.original.verifiedAt;
-      return date ? format(date, "dd-MM-yyyy HH:mm:ss", { locale: id }) : "Belum Diverifikasi";
+      return date ? format(date, "dd-MM-yyyy HH:mm:ss", { locale: idLocale }) : "Belum Diverifikasi";
     },
   },
   {
@@ -98,7 +100,7 @@ export const userColumns: ColumnDef<Omit<User, "password">>[] = [
     header: () => UserColumnHeader({ accessorKey: "createdAt", title: "Dibuat Pada" }),
     cell: ({ row }) => {
       const date = row.original.createdAt;
-      return date ? format(date, "dd-MM-yyyy HH:mm:ss", { locale: id }) : "-";
+      return date ? format(date, "dd-MM-yyyy HH:mm:ss", { locale: idLocale }) : "-";
     },
   },
   {

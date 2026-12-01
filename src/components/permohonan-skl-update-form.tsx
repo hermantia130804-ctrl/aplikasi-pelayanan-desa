@@ -38,6 +38,8 @@ import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { PermohonanSKL } from "@/generated/prisma";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 type PermohonanSKLUpdateFormProps = {
   permohonanSKL: PermohonanSKL;
 };
@@ -197,7 +199,7 @@ export const PermohonanSKLUpdateForm = ({ permohonanSKL }: PermohonanSKLUpdateFo
                             )}
                           >
                             {field.value ? (
-                              format(field.value, "dd/MM/yyyy", { locale: id })
+                              format(field.value, "dd/MM/yyyy", { locale: idLocale })
                             ) : (
                               <span>Pilih tanggal</span>
                             )}
@@ -352,7 +354,7 @@ export const PermohonanSKLUpdateForm = ({ permohonanSKL }: PermohonanSKLUpdateFo
                             )}
                           >
                             {field.value ? (
-                              format(field.value, "dd/MM/yyyy", { locale: id })
+                              format(field.value, "dd/MM/yyyy", { locale: idLocale })
                             ) : (
                               <span>Pilih tanggal</span>
                             )}
@@ -493,7 +495,7 @@ export const PermohonanSKLUpdateForm = ({ permohonanSKL }: PermohonanSKLUpdateFo
                             )}
                           >
                             {field.value ? (
-                              format(field.value, "dd/MM/yyyy", { locale: id })
+                              format(field.value, "dd/MM/yyyy", { locale: idLocale })
                             ) : (
                               <span>Pilih tanggal</span>
                             )}

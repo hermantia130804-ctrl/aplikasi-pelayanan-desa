@@ -13,6 +13,8 @@ import { PermohonanSKTMColumnHeader } from "./permohonan-sktm-column-header";
 import { EyeIcon, PencilIcon } from "lucide-react";
 import { PermohonanSKTMDeleteModal } from "./permohonan-sktm-delete-modal";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export const permohonanSKTMColumns: ColumnDef<PermohonanSKTM>[] = [
   {
     accessorKey: "nik",
@@ -79,7 +81,7 @@ export const permohonanSKTMColumns: ColumnDef<PermohonanSKTM>[] = [
     accessorKey: "createdAt",
     cell: ({ row }) => {
       const date = row.original.createdAt;
-      return <span>{format(date, "dd/MM/yyyy", { locale: id })}</span>;
+      return <span>{format(date, "dd/MM/yyyy", { locale: idLocale })}</span>;
     },
   },
   // Actions

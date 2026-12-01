@@ -40,6 +40,8 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export function PermohonanSKKCreateForm() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -182,7 +184,7 @@ export function PermohonanSKKCreateForm() {
                         )}
                       >
                         {field.value ? (
-                          format(field.value, "PPP", { locale: id })
+                          format(field.value, "PPP", { locale: idLocale })
                         ) : (
                           <span>Pilih tanggal meninggal</span>
                         )}

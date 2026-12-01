@@ -7,6 +7,8 @@ import Image from "next/image";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export const dynamic = "force-dynamic";
 
 export default async function KelolaBeritaPage() {
@@ -44,7 +46,7 @@ export default async function KelolaBeritaPage() {
 )}
                                     <div className="p-4 flex flex-col gap-1">
                                         <p className="text-xs text-muted-foreground">
-                                            📅 {format(b.tanggalKegiatan, "dd MMMM yyyy", { locale: id })} · ✍️ {b.penulis.name}
+                                            📅 {format(b.tanggalKegiatan, "dd MMMM yyyy", { locale: idLocale })} · ✍️ {b.penulis.name}
                                         </p>
                                         <h3 className="font-bold leading-snug">{b.judul}</h3>
                                         <p className="text-sm text-muted-foreground">{b.isi.slice(0, 100)}...</p>

@@ -18,6 +18,8 @@ import Link from "next/link";
 import { PermohonanSKUColumnHeader } from "./permohonan-sku-column-header";
 import { PermohonanSKUDeleteModal } from "./permohonan-sku-delete-modal";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 type PermohonanSKUWithUser = PermohonanSKU & {
   user: {
     userId: string;
@@ -118,7 +120,7 @@ export const permohonanSKUColumns: ColumnDef<PermohonanSKUWithUser>[] = [
       const createdAt = row.getValue("createdAt") as Date;
       return (
         <div className="text-sm">
-          {format(createdAt, "dd MMM yyyy", { locale: id })}
+          {format(createdAt, "dd MMM yyyy", { locale: idLocale })}
         </div>
       );
     },

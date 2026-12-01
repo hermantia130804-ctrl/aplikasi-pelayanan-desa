@@ -9,6 +9,8 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
+
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -24,7 +26,7 @@ const statusConfig: Record<string, { label: string; className: string }> = {
 
 function fmt(date: Date | string | null | undefined, pattern: string) {
     if (!date) return "-";
-    return format(new Date(date), pattern, { locale: id });
+    return format(new Date(date), pattern, { locale: idLocale });
 }
 
 function Row({ label, value }: { label: string; value?: string | null }) {
