@@ -201,7 +201,7 @@ export async function laporanRTAction(operation: string, payload?: unknown) {
       merge(5, 6, 6, 6); setCell(5, 6, "L", { bold: true });
       merge(5, 7, 6, 7); setCell(5, 7, "P", { bold: true });
       merge(5, 9, 6, 10); setCell(5, 9, "PENDUDUK", { bold: true });
-      merge(5, 11, 7, 11); setCell(5, 11, "JUMLAH", { bold: true });
+      // K5:K7 JUMLAH header — JANGAN merge di sini, akan di-handle oleh summary loop PENDUDUK
 
       // Left ages (rows 7-45: 0-11 BLN + 1-38) + Right ages (rows 7-43: 39-75+)
       const summaries = [
@@ -244,36 +244,45 @@ export async function laporanRTAction(operation: string, payload?: unknown) {
         const r = sec.startRow;
         const d = data.summary[sec.key];
 
-        merge(r, 9, r, 10); setCell(r, 9, sec.name, { bold: true });
-        merge(r, 11, r + 2, 11); setCell(r, 11, "JUMLAH", { bold: true });
+        // Header: merge I-J untuk nama section
+        try { merge(r, 9, r, 10); } catch {}
+        setCell(r, 9, sec.name, { bold: true });
+        // K column: merge untuk JUMLAH (3 rows: r sampai r+2)
+        try { merge(r, 11, r + 2, 11); } catch {}
+        setCell(r, 11, "JUMLAH", { bold: true });
+        // Sub-header L/P
         setCell(r + 1, 9, "L", { bold: true });
         setCell(r + 1, 10, "P", { bold: true });
-        merge(r + 2, 9, r + 3, 9); setCell(r + 2, 9, d.l, { bold: true });
-        merge(r + 2, 10, r + 3, 10); setCell(r + 2, 10, d.p, { bold: true });
-        // K column: formula =SUM
-        ws.getCell(r + 2, 11).value = { formula: `SUM(I${r+2}:J${r+3})` };
-        ws.getCell(r + 2, 11).font = { bold: true, size: 8 };
-        ws.getCell(r + 2, 11).alignment = { horizontal: "center", vertical: "middle" };
-        ws.getCell(r + 2, 11).border = thinBorder;
+        // Data: merge 2 rows
+        try { merge(r + 2, 9, r + 3, 9); } catch {}
+        setCell(r + 2, 9, d.l, { bold: true });
+        try { merge(r + 2, 10, r + 3, 10); } catch {}
+        setCell(r + 2, 10, d.p, { bold: true });
+        // K column data: formula =SUM
+        const kCell = ws.getCell(r + 2, 11);
+        kCell.value = { formula: `SUM(I${r+2}:J${r+3})` };
+        kCell.font = { bold: true, size: 8 };
+        kCell.alignment = { horizontal: "center", vertical: "middle" };
+        kCell.border = thinBorder;
         ws.getCell(r + 3, 11).border = thinBorder;
       }
 
       // KETERANGAN section (row 47)
-      merge(47, 1, 47, 7);
+      try { merge(47, 1, 47, 7); } catch {}
       setCell(47, 1, "KETERANGAN PERUBAHAN PENDUDUK", { bold: true });
       // Merge untuk area keterangan (rows 48-52, cols A-G)
-      merge(48, 1, 52, 7);
+      try { merge(48, 1, 52, 7); } catch {}
       ws.getCell(48, 1).value = keterangan || "";
       ws.getCell(48, 1).alignment = { horizontal: "left", vertical: "top", wrapText: true };
       ws.getCell(48, 1).font = { size: 8 };
       ws.getCell(48, 1).border = thinBorder;
 
       // Signature (right side)
-      merge(53, 7, 53, 11);
+      try { merge(53, 7, 53, 11); } catch {}
       setCell(53, 7, `CIBUNGBULANG, ${new Date().getDate()} ${BULAN_NAMES[bulan - 1]} ${tahun}`, { border: false });
-      merge(54, 7, 54, 11);
+      try { merge(54, 7, 54, 11); } catch {}
       setCell(54, 7, `KETUA ${data.rtLabel}`, { border: false });
-      merge(57, 7, 57, 11);
+      try { merge(57, 7, 57, 11); } catch {}
       setCell(57, 7, `( ................................................ )`, { border: false });
 
       const buffer = await wb.xlsx.writeBuffer();
