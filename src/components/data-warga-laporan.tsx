@@ -267,30 +267,31 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
     const b = BULAN[data.bulan - 1];
 
     // Summary sections with their row positions (0-based from row 0 = header)
+    // Sesuai template: setiap section mulai setiap 6 rows (row 0=header, 1=first data)
+    // PENDUDUK(0), WAJIB KTP(6), KK(12), SEMENTARA(18), LAHIR(24), MATI(30), PINDAH(36), DATANG(42)
     const summaries = [
-      { name: 'PENDUDUK', key: 'penduduk' as const },
-      { name: 'WAJIB KTP 17+', key: 'wajibKTP' as const },
-      { name: 'KARTU KELUARGA', key: 'kartuKeluarga' as const },
-      { name: 'PENDUDUK SEMENTARA', key: 'pendudukSementara' as const },
-      { name: 'LAHIR', key: 'lahir' as const },
-      { name: 'MATI', key: 'mati' as const },
-      { name: 'PINDAH', key: 'pindah' as const },
-      { name: 'DATANG', key: 'datang' as const },
+      { name: 'PENDUDUK', key: 'penduduk' as const, startRow: 0 },
+      { name: 'WAJIB KTP 17+', key: 'wajibKTP' as const, startRow: 6 },
+      { name: 'KARTU KELUARGA', key: 'kartuKeluarga' as const, startRow: 12 },
+      { name: 'PENDUDUK SEMENTARA', key: 'pendudukSementara' as const, startRow: 18 },
+      { name: 'LAHIR', key: 'lahir' as const, startRow: 24 },
+      { name: 'MATI', key: 'mati' as const, startRow: 30 },
+      { name: 'PINDAH', key: 'pindah' as const, startRow: 36 },
+      { name: 'DATANG', key: 'datang' as const, startRow: 42 },
     ];
 
-    // Build summary row map: which rows have summary content
-    // Each section: header(row n), L/P sub(row n+1), data rowspan 2 (rows n+2, n+3), gap(row n+4)
+    // Build summary row map — sesuai template Excel
+    // Setiap section: header(2 rows), K JUMLAH(3 rows), L/P(1 row), data(2 rows) = 6 rows total
+    // Pattern: row=n → header, row=n+1 → header cont, row=n+2 → L/P, row=n+3 → data, row=n+4 → data cont, row=n+5 → gap
     const summaryMap: Record<number, { type: 'header' | 'sub' | 'data' | 'gap'; section?: typeof summaries[0]; rowspan?: number }> = {};
-    let row = 0;
     for (let s = 0; s < summaries.length; s++) {
-      summaryMap[row] = { type: 'header', section: summaries[s] };
-      summaryMap[row + 1] = { type: 'sub', section: summaries[s] };
-      summaryMap[row + 2] = { type: 'data', section: summaries[s], rowspan: 2 };
-      summaryMap[row + 3] = { type: 'gap' };
-      if (s < summaries.length - 1) {
-        summaryMap[row + 4] = { type: 'gap' };
-      }
-      row += 5;
+      const r = summaries[s].startRow;
+      summaryMap[r] = { type: 'header', section: summaries[s] };
+      summaryMap[r + 1] = { type: 'header', section: summaries[s] }; // part of merged header
+      summaryMap[r + 2] = { type: 'sub', section: summaries[s] };     // L/P
+      summaryMap[r + 3] = { type: 'data', section: summaries[s], rowspan: 2 }; // data (2 rows)
+      summaryMap[r + 4] = { type: 'data', section: summaries[s] };    // covered by rowspan
+      summaryMap[r + 5] = { type: 'gap' };
     }
 
     const totalRows = 40; // 1 header + 39 data rows
@@ -349,8 +350,9 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
       html += '<td class="spacer"></td>';
 
       // SUMMARY TABLE (columns 8-10: Label, L/P, Jumlah)
+      // Pattern sesuai template: header(2 rows merged), L/P(1 row), data(2 rows merged), JUMLAH(3 rows merged)
       if (i === 39) {
-        // Last row for summary - might be covered by rowspan or gap
+        // Last row
         const sm = summaryMap[i];
         if (sm && sm.type === 'data' && sm.rowspan === 2) {
           const s = sm.section!;
@@ -358,6 +360,10 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
           html += `<td class="bld" rowspan="2">${d.l}</td>`;
           html += `<td class="bld" rowspan="2">${d.p}</td>`;
           html += `<td class="bld" rowspan="2">${d.l + d.p}</td>`;
+        } else if (sm && sm.type === 'gap') {
+          html += '<td class="gap"></td><td class="gap"></td><td class="gap"></td>';
+        } else {
+          html += '<td></td><td></td><td></td>';
         }
       } else {
         const sm = summaryMap[i];
@@ -365,9 +371,14 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
           html += '<td></td><td></td><td></td>';
         } else if (sm.type === 'header') {
           const s = sm.section!;
-          html += `<td class="shdr" colspan="2">${s.name}</td>`;
-          html += `<td class="shdr">JUMLAH</td>`;
+          // First row of header: merge 2 rows for label, 3 rows for JUMLAH
+          if (i === s.startRow) {
+            html += `<td class="shdr" colspan="2" rowspan="2">${s.name}</td>`;
+            html += `<td class="shdr" rowspan="3">JUMLAH</td>`;
+          }
+          // Second row: cells covered by rowspan — skip
         } else if (sm.type === 'sub') {
+          // L/P row
           html += '<td class="shdr">L</td><td class="shdr">P</td><td></td>';
         } else if (sm.type === 'data') {
           const s = sm.section!;
@@ -376,12 +387,8 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
             html += `<td class="bld" rowspan="2">${d.l}</td>`;
             html += `<td class="bld" rowspan="2">${d.p}</td>`;
             html += `<td class="bld" rowspan="2">${d.l + d.p}</td>`;
-          } else {
-            html += `<td class="bld">${d.l}</td>`;
-            html += `<td class="bld">${d.p}</td>`;
-            html += `<td class="bld">${d.l + d.p}</td>`;
           }
-        } else {
+        } else if (sm.type === 'gap') {
           html += '<td class="gap"></td><td class="gap"></td><td class="gap"></td>';
         }
       }

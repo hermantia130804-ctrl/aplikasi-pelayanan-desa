@@ -241,36 +241,46 @@ export async function laporanRTAction(operation: string, payload?: unknown) {
       }
       // Row 44: JUMLAH (merged 44-45)
       merge(44, 5, 45, 5); setCell(44, 5, "JUMLAH", { bold: true });
-      merge(44, 6, 45, 6); setCell(44, 6, jumlahRight?.l || 0, { bold: true });
-      merge(44, 7, 45, 7); setCell(44, 7, jumlahRight?.p || 0, { bold: true });
+      // F44 = SUM(B7:B45, F7:F43) — total L
+      ws.getCell(44, 6).value = { formula: "SUM(B7:B45,F7:F43)" };
+      ws.getCell(44, 6).font = { bold: true, size: 8 };
+      ws.getCell(44, 6).alignment = { horizontal: "center", vertical: "middle" };
+      ws.getCell(44, 6).border = thinBorder;
+      merge(44, 6, 45, 6);
+      // G44 = SUM(C7:C45, G7:G43) — total P
+      ws.getCell(44, 7).value = { formula: "SUM(C7:C45,G7:G43)" };
+      ws.getCell(44, 7).font = { bold: true, size: 8 };
+      ws.getCell(44, 7).alignment = { horizontal: "center", vertical: "middle" };
+      ws.getCell(44, 7).border = thinBorder;
+      merge(44, 7, 45, 7);
 
-      // Summary sections — aligned with age rows
+      // Summary sections — sesuai template: header(r:r+1), K(r:r+2), L/P(r+2), data(r+3:r+4)
       for (let s = 0; s < summaries.length; s++) {
         const sec = summaries[s];
         const r = sec.startRow;
         const d = data.summary[sec.key];
 
-        // Header: merge I-J untuk nama section
-        try { merge(r, 9, r, 10); } catch {}
+        // Header label: merge I{r}:J{r+1} (2 rows)
+        try { merge(r, 9, r + 1, 10); } catch {}
         setCell(r, 9, sec.name, { bold: true });
-        // K column: merge untuk JUMLAH (3 rows: r sampai r+2)
+        // K JUMLAH: merge K{r}:K{r+2} (3 rows)
         try { merge(r, 11, r + 2, 11); } catch {}
         setCell(r, 11, "JUMLAH", { bold: true });
-        // Sub-header L/P
-        setCell(r + 1, 9, "L", { bold: true });
-        setCell(r + 1, 10, "P", { bold: true });
-        // Data: merge 2 rows
-        try { merge(r + 2, 9, r + 3, 9); } catch {}
-        setCell(r + 2, 9, d.l, { bold: true });
-        try { merge(r + 2, 10, r + 3, 10); } catch {}
-        setCell(r + 2, 10, d.p, { bold: true });
-        // K column data: formula =SUM
-        const kCell = ws.getCell(r + 2, 11);
-        kCell.value = { formula: `SUM(I${r+2}:J${r+3})` };
+        // L/P sub-header at row r+2
+        setCell(r + 2, 9, "L", { bold: true });
+        setCell(r + 2, 10, "P", { bold: true });
+        // Data: merge I{r+3}:I{r+4}, J{r+3}:J{r+4} (2 rows each)
+        try { merge(r + 3, 9, r + 4, 9); } catch {}
+        setCell(r + 3, 9, d.l, { bold: true });
+        try { merge(r + 3, 10, r + 4, 10); } catch {}
+        setCell(r + 3, 10, d.p, { bold: true });
+        // K formula: =SUM(I{r+3}:J{r+4})
+        const kCell = ws.getCell(r + 3, 11);
+        kCell.value = { formula: `SUM(I${r+3}:J${r+4})` };
         kCell.font = { bold: true, size: 8 };
         kCell.alignment = { horizontal: "center", vertical: "middle" };
         kCell.border = thinBorder;
-        ws.getCell(r + 3, 11).border = thinBorder;
+        ws.getCell(r + 4, 11).border = thinBorder;
       }
 
       // KETERANGAN section (row 47)
