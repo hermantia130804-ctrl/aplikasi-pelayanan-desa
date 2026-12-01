@@ -13,7 +13,6 @@ import {
 import { FileSpreadsheet, Download, Loader2, Save, Trash2, Eye, CheckCircle2, Archive, Printer } from 'lucide-react';
 import { BULAN } from '@/constants/laporan';
 import { laporanRTAction } from '@/lib/server/actions/laporan-rt';
-import { DownloadLaporanLampit } from '@/components/download-laporan-lampit';
 
 // Adapter: endpoint asli (/api/laporan*) -> server action (pola modul lain)
 const apiFetch = async (path: string, init?: RequestInit): Promise<Response> => {
@@ -402,7 +401,7 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
   <title>Laporan Bulanan ${b} ${data.tahun}</title>
   <style>
     @page {
-      size: landscape;
+      size: legal;
       margin: 8mm;
     }
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -790,7 +789,6 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
                     {isSaved ? 'Perbarui' : 'Simpan'}
                   </Button>
                 )}
-                {isAdmin && <DownloadLaporanLampit />}
                 {isAdmin && (
                   <Button variant="outline" onClick={exportExcel} disabled={exporting}>
                     {exporting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Download className="h-4 w-4 mr-1" />}

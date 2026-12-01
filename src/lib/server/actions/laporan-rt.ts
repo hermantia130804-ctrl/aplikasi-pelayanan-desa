@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { ApiError } from "next/dist/server/api-utils";
 import status from "http-status";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "../services/session";
 import { hitungUmur, isWajibKTP } from "../utils/kependudukan";
@@ -145,7 +145,7 @@ export async function laporanRTAction(operation: string, payload?: unknown) {
       return { status: 200, message: "Laporan berhasil dihapus" };
     }
 
-    // ===== EXPORT (port: GET /api/laporan/export) =====
+    // ===== EXPORT EXCEL — match template TEMPLET LAMPIT RT.xlsx persis =====
     if (operation === "export") {
       const { bulan: bIn, tahun: tIn } = (payload ?? {}) as { bulan?: number; tahun?: number };
       const now = new Date();
@@ -153,109 +153,131 @@ export async function laporanRTAction(operation: string, payload?: unknown) {
       const tahun = tIn ?? now.getFullYear();
       const data = await generateReportData(bulan, tahun, whereWilayah, rtLabel);
 
-      const asCell = (label: string): string | number => {
-        const n = Number(label);
-        return isNaN(n) ? label : n;
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet("Laporan", { views: [{ showGridLines: false }] });
+
+      const thinBorder = {
+        top: { style: "thin" as const, color: { argb: "FF000000" } },
+        left: { style: "thin" as const, color: { argb: "FF000000" } },
+        right: { style: "thin" as const, color: { argb: "FF000000" } },
+        bottom: { style: "thin" as const, color: { argb: "FF000000" } },
       };
 
+      // Column widths sesuai template
+      ws.getColumn(1).width = 9.14;   // A: USIA left
+      ws.getColumn(2).width = 5;      // B: L left
+      ws.getColumn(3).width = 5;      // C: P left
+      ws.getColumn(4).width = 1.86;   // D: spacer
+      ws.getColumn(5).width = 9.14;   // E: USIA right
+      ws.getColumn(6).width = 5;      // F: L right
+      ws.getColumn(7).width = 5;      // G: P right
+      ws.getColumn(8).width = 2.14;   // H: spacer
+      ws.getColumn(9).width = 10.71;  // I: Summary label
+      ws.getColumn(10).width = 10.86; // J: Summary P
+      ws.getColumn(11).width = 8.57;  // K: JUMLAH
+
+      const setCell = (row: number, col: number, val: string | number, opts?: { bold?: boolean; border?: boolean; align?: "center" | "left" }) => {
+        const cell = ws.getCell(row, col);
+        cell.value = val;
+        cell.alignment = { horizontal: opts?.align ?? "center", vertical: "middle" };
+        cell.font = { bold: opts?.bold ?? false, size: 8 };
+        if (opts?.border !== false) cell.border = thinBorder;
+      };
+      const merge = (r1: number, c1: number, r2: number, c2: number) => ws.mergeCells(r1, c1, r2, c2);
+
+      // Row 1-3: Title
+      merge(1, 1, 1, 11);
+      setCell(1, 1, "LAPORAN  DATA (LAHIR, MATI, PINDAH DAN DATANG) PENDUDUK", { bold: true, border: false });
+      merge(2, 1, 2, 11);
+      setCell(2, 1, "DESA SUKAMAJU KECAMATAN CIBUNGBULANG KABUPATEN BOGOR", { border: false });
+      merge(3, 1, 3, 11);
+      setCell(3, 1, `${data.rtLabel} TAHUN ${tahun}`, { border: false });
+
+      // Row 5-6: Headers
+      merge(5, 1, 6, 1); setCell(5, 1, "USIA", { bold: true });
+      merge(5, 2, 6, 2); setCell(5, 2, "L", { bold: true });
+      merge(5, 3, 6, 3); setCell(5, 3, "P", { bold: true });
+      merge(5, 5, 6, 5); setCell(5, 5, "USIA", { bold: true });
+      merge(5, 6, 6, 6); setCell(5, 6, "L", { bold: true });
+      merge(5, 7, 6, 7); setCell(5, 7, "P", { bold: true });
+      merge(5, 9, 6, 10); setCell(5, 9, "PENDUDUK", { bold: true });
+      merge(5, 11, 7, 11); setCell(5, 11, "JUMLAH", { bold: true });
+
+      // Left ages (rows 7-45: 0-11 BLN + 1-38) + Right ages (rows 7-43: 39-75+)
       const summaries = [
-        { name: 'PENDUDUK', l: data.summary.penduduk.l, p: data.summary.penduduk.p },
-        { name: 'WAJIB KTP 17+', l: data.summary.wajibKTP.l, p: data.summary.wajibKTP.p },
-        { name: 'KARTU KELUARGA', l: data.summary.kartuKeluarga.l, p: data.summary.kartuKeluarga.p },
-        { name: 'PENDUDUK SEMENTARA', l: data.summary.pendudukSementara.l, p: data.summary.pendudukSementara.p },
-        { name: 'LAHIR', l: data.summary.lahir.l, p: data.summary.lahir.p },
-        { name: 'MATI', l: data.summary.mati.l, p: data.summary.mati.p },
-        { name: 'PINDAH', l: data.summary.pindah.l, p: data.summary.pindah.p },
-        { name: 'DATANG', l: data.summary.datang.l, p: data.summary.datang.p },
-      ];
-      const summaryStartRows = [6, 11, 16, 21, 26, 31, 36, 41];
-
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet([[]]);
-      ws['!cols'] = [
-        { wch: 2 }, { wch: 2 }, { wch: 12 }, { wch: 5 }, { wch: 5 },
-        { wch: 2 }, { wch: 8 }, { wch: 5 }, { wch: 5 },
-        { wch: 2 }, { wch: 22 }, { wch: 8 }, { wch: 8 },
+        { name: "PENDUDUK", key: "penduduk" as const, startRow: 5 },
+        { name: "WAJIB KTP 17+", key: "wajibKTP" as const, startRow: 11 },
+        { name: "KARTU KELUARGA", key: "kartuKeluarga" as const, startRow: 17 },
+        { name: "PENDUDUK SEMENTARA", key: "pendudukSementara" as const, startRow: 23 },
+        { name: "LAHIR", key: "lahir" as const, startRow: 29 },
+        { name: "MATI", key: "mati" as const, startRow: 35 },
+        { name: "PINDAH", key: "pindah" as const, startRow: 41 },
+        { name: "DATANG", key: "datang" as const, startRow: 47 },
       ];
 
-      const merges: XLSX.Range[] = [];
-      const setCell = (ref: string, val: string | number) => {
-        ws[ref] = { v: val, t: typeof val === 'number' ? 'n' : 's' };
-      };
-      const addMerge = (startRef: string, endRef: string) => {
-        merges.push({ s: XLSX.utils.decode_cell(startRef), e: XLSX.utils.decode_cell(endRef) });
-      };
-
-      // Title rows
-      setCell('C2', 'LAPORAN DATA (LAHIR, MENINGGAL, PINDAH DAN DATANG) PENDUDUK');
-      addMerge('C2', 'M2');
-      setCell('C3', 'DESA SUKAMAJU KECAMATAN CIBUNGBULANG KABUPATEN BOGOR');
-      addMerge('C3', 'M3');
-      setCell('C4', `${data.rtLabel} BULAN ${BULAN_NAMES[bulan - 1]} TAHUN ${tahun}`);
-      addMerge('C4', 'M4');
-
-      // Header row
-      setCell('C6', 'USIA'); setCell('D6', 'L'); setCell('E6', 'P');
-      setCell('G6', 'USIA'); setCell('H6', 'L'); setCell('I6', 'P');
-      setCell('K6', 'PENDUDUK'); addMerge('K6', 'L6');
-      setCell('M6', 'JUMLAH'); addMerge('M6', 'M7');
-
-      // Left side: 39 rows (0-11 BLN, 1..38) at rows 7-45
+      // Left table data (rows 7-45)
       for (let i = 0; i < data.leftAges.length; i++) {
-        const row = i + 7;
-        const left = data.leftAges[i];
-        setCell(`C${row}`, asCell(left.label));
-        setCell(`D${row}`, left.l);
-        setCell(`E${row}`, left.p);
+        const row = 7 + i;
+        const item = data.leftAges[i];
+        setCell(row, 1, item.label);
+        setCell(row, 2, item.l);
+        setCell(row, 3, item.p);
       }
 
-      // Right side: 37 rows at 7-43 + JUMLAH at 44-45 (merged)
-      const rightNoJumlah = data.rightAges.filter(r => r.label !== 'JUMLAH');
-      const jumlahRight = data.rightAges.find(r => r.label === 'JUMLAH');
+      // Right table data (rows 7-43: ages 39-75+, row 44: JUMLAH)
+      const rightNoJumlah = data.rightAges.filter(r => r.label !== "JUMLAH");
+      const jumlahRight = data.rightAges.find(r => r.label === "JUMLAH");
       for (let i = 0; i < rightNoJumlah.length; i++) {
-        const row = i + 7;
-        const right = rightNoJumlah[i];
-        setCell(`G${row}`, asCell(right.label));
-        setCell(`H${row}`, right.l);
-        setCell(`I${row}`, right.p);
+        const row = 7 + i;
+        setCell(row, 5, rightNoJumlah[i].label);
+        setCell(row, 6, rightNoJumlah[i].l);
+        setCell(row, 7, rightNoJumlah[i].p);
       }
-      setCell('G44', 'JUMLAH');
-      setCell('H44', jumlahRight?.l || 0);
-      setCell('I44', jumlahRight?.p || 0);
-      addMerge('G44', 'G45');
-      addMerge('H44', 'H45');
-      addMerge('I44', 'I45');
+      // Row 44: JUMLAH (merged 44-45)
+      merge(44, 5, 45, 5); setCell(44, 5, "JUMLAH", { bold: true });
+      merge(44, 6, 45, 6); setCell(44, 6, jumlahRight?.l || 0, { bold: true });
+      merge(44, 7, 45, 7); setCell(44, 7, jumlahRight?.p || 0, { bold: true });
 
-      // Summary sections
+      // Summary sections — aligned with age rows
       for (let s = 0; s < summaries.length; s++) {
-        const summary = summaries[s];
-        const r = summaryStartRows[s];
-        setCell(`K${r}`, summary.name);
-        addMerge(`K${r}`, `L${r}`);
-        setCell(`M${r}`, 'JUMLAH');
-        addMerge(`M${r}`, `M${r + 1}`);
-        setCell(`K${r + 1}`, 'L');
-        setCell(`L${r + 1}`, 'P');
-        setCell(`K${r + 2}`, summary.l);
-        addMerge(`K${r + 2}`, `K${r + 3}`);
-        setCell(`L${r + 2}`, summary.p);
-        addMerge(`L${r + 2}`, `L${r + 3}`);
-        setCell(`M${r + 2}`, summary.l + summary.p);
-        addMerge(`M${r + 2}`, `M${r + 3}`);
+        const sec = summaries[s];
+        const r = sec.startRow;
+        const d = data.summary[sec.key];
+
+        merge(r, 9, r, 10); setCell(r, 9, sec.name, { bold: true });
+        merge(r, 11, r + 2, 11); setCell(r, 11, "JUMLAH", { bold: true });
+        setCell(r + 1, 9, "L", { bold: true });
+        setCell(r + 1, 10, "P", { bold: true });
+        merge(r + 2, 9, r + 3, 9); setCell(r + 2, 9, d.l, { bold: true });
+        merge(r + 2, 10, r + 3, 10); setCell(r + 2, 10, d.p, { bold: true });
+        // K column: formula =SUM
+        ws.getCell(r + 2, 11).value = { formula: `SUM(I${r+2}:J${r+3})` };
+        ws.getCell(r + 2, 11).font = { bold: true, size: 8 };
+        ws.getCell(r + 2, 11).alignment = { horizontal: "center", vertical: "middle" };
+        ws.getCell(r + 2, 11).border = thinBorder;
+        ws.getCell(r + 3, 11).border = thinBorder;
       }
 
-      // Signature
-      setCell('G46', 'CIBUNGBULANG, .....................');
-      addMerge('G46', 'I46');
-      setCell('G47', `KETUA ${data.rtLabel}`);
-      addMerge('G47', 'I47');
+      // KETERANGAN section (row 47)
+      merge(47, 1, 47, 7);
+      setCell(47, 1, "KETERANGAN PERUBAHAN PENDUDUK", { bold: true });
+      // Merge untuk area keterangan (rows 48-52, cols A-G)
+      merge(48, 1, 52, 7);
+      ws.getCell(48, 1).value = keterangan || "";
+      ws.getCell(48, 1).alignment = { horizontal: "left", vertical: "top", wrapText: true };
+      ws.getCell(48, 1).font = { size: 8 };
+      ws.getCell(48, 1).border = thinBorder;
 
-      ws['!merges'] = merges;
-      ws['!ref'] = 'A1:M47';
-      XLSX.utils.book_append_sheet(wb, ws, 'Laporan Bulanan');
+      // Signature (right side)
+      merge(53, 7, 53, 11);
+      setCell(53, 7, `CIBUNGBULANG, ${new Date().getDate()} ${BULAN_NAMES[bulan - 1]} ${tahun}`, { border: false });
+      merge(54, 7, 54, 11);
+      setCell(54, 7, `KETUA ${data.rtLabel}`, { border: false });
+      merge(57, 7, 57, 11);
+      setCell(57, 7, `( ................................................ )`, { border: false });
 
-      const b64 = XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
-      return { status: 200, data: b64, filename: `Laporan_Bulanan_${BULAN_NAMES[bulan - 1]}_${tahun}.xlsx` };
+      const buffer = await wb.xlsx.writeBuffer();
+      return { status: 200, data: Buffer.from(buffer).toString("base64"), filename: `Laporan_Bulanan_${BULAN_NAMES[bulan - 1]}_${tahun}.xlsx` };
     }
 
     return { status: 400, error: "Operasi tidak dikenal" };
