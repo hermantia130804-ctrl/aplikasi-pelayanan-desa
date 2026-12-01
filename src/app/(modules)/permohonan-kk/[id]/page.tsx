@@ -6,6 +6,7 @@ import { requireAdminPage } from "@/lib/server/guards";
 import { ArrowLeftIcon } from "lucide-react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
+import { ZoomableImage } from "@/components/zoomable-image";
 
 export const dynamic = "force-dynamic";
 
@@ -90,10 +91,10 @@ export default async function DetailKKAdminPage({ params }: { params: Promise<{ 
                         <Row label="Scan KTP" value={data.dokumenKTP ? "Terunggah" : "-"} />
                         <Row label="Scan Akta" value={data.dokumenAkta ? "Terunggah" : "-"} />
                         <Row label="Surat Pengantar" value={data.dokumenPengantar ? "Terunggah" : "-"} />
-                        <div className="mt-2 flex gap-4 text-sm">
-                            {data.dokumenKTP && <a href={`/api/berkas-kk?id=${data.permohonanKKId}&jenis=dokumenKTP`} target="_blank" rel="noopener noreferrer" className="text-primary underline">Lihat KTP</a>}
-                            {data.dokumenAkta && <a href={`/api/berkas-kk?id=${data.permohonanKKId}&jenis=dokumenAkta`} target="_blank" rel="noopener noreferrer" className="text-primary underline">Lihat Akta</a>}
-                            {data.dokumenPengantar && <a href={`/api/berkas-kk?id=${data.permohonanKKId}&jenis=dokumenPengantar`} target="_blank" rel="noopener noreferrer" className="text-primary underline">Lihat Pengantar</a>}
+                        <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            {data.dokumenKTP && <div><span className="text-xs text-muted-foreground">KTP</span><ZoomableImage src={`/api/berkas-kk?id=${data.permohonanKKId}&jenis=dokumenKTP`} alt="KTP" className="mt-1 h-36 w-full rounded-lg border object-cover" downloadable downloadName="KTP.jpg" /></div>}
+                            {data.dokumenAkta && <div><span className="text-xs text-muted-foreground">Akta</span><ZoomableImage src={`/api/berkas-kk?id=${data.permohonanKKId}&jenis=dokumenAkta`} alt="Akta" className="mt-1 h-36 w-full rounded-lg border object-cover" downloadable downloadName="Akta.jpg" /></div>}
+                            {data.dokumenPengantar && <div><span className="text-xs text-muted-foreground">Pengantar</span><ZoomableImage src={`/api/berkas-kk?id=${data.permohonanKKId}&jenis=dokumenPengantar`} alt="Pengantar" className="mt-1 h-36 w-full rounded-lg border object-cover" downloadable downloadName="Pengantar.jpg" /></div>}
                         </div>
                     </div>
                 </div>

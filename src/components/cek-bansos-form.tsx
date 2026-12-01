@@ -28,7 +28,7 @@ export function CekBansosForm() {
       const res = await createCekBansosAction({ namaKepalaKeluarga, noKk, nik, fotoKkUrl });
       if (res.status === 200) {
         toast.success(res.message);
-        router.push("/cek-bansos");
+        router.push("/permohonan-saya");
         router.refresh();
       } else {
         toast.error(res.message || "Gagal mengirim");

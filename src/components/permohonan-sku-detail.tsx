@@ -10,6 +10,7 @@ import { id } from "date-fns/locale";
 import { Edit, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { PermohonanSKUFollowUpModal } from "./permohonan-sku-follow-up-modal";
+import { ZoomableImage } from "@/components/zoomable-image";
 
 type PermohonanSKUWithUser = PermohonanSKU & {
   user: {
