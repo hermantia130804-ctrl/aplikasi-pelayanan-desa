@@ -147,11 +147,17 @@ export async function laporanRTAction(operation: string, payload?: unknown) {
 
     // ===== EXPORT EXCEL — match template TEMPLET LAMPIT RT.xlsx persis =====
     if (operation === "export") {
-      const { bulan: bIn, tahun: tIn } = (payload ?? {}) as { bulan?: number; tahun?: number };
+      const { bulan: bIn, tahun: tIn, keterangan: ketIn } = (payload ?? {}) as { bulan?: number; tahun?: number; keterangan?: string };
       const now = new Date();
       const bulan = bIn ?? now.getMonth() + 1;
       const tahun = tIn ?? now.getFullYear();
       const data = await generateReportData(bulan, tahun, whereWilayah, rtLabel);
+
+      // Ambil keterangan dari saved record (kalau ada)
+      const saved = await prisma.laporanBulanan.findUnique({
+        where: { rtId_bulan_tahun: { rtId, bulan, tahun } },
+      }).catch(() => null);
+      const keteranganText = ketIn || saved?.keterangan || "";
 
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet("Laporan", { views: [{ showGridLines: false }] });
@@ -272,7 +278,7 @@ export async function laporanRTAction(operation: string, payload?: unknown) {
       setCell(47, 1, "KETERANGAN PERUBAHAN PENDUDUK", { bold: true });
       // Merge untuk area keterangan (rows 48-52, cols A-G)
       try { merge(48, 1, 52, 7); } catch {}
-      ws.getCell(48, 1).value = keterangan || "";
+      ws.getCell(48, 1).value = keteranganText;
       ws.getCell(48, 1).alignment = { horizontal: "left", vertical: "top", wrapText: true };
       ws.getCell(48, 1).font = { size: 8 };
       ws.getCell(48, 1).border = thinBorder;
