@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PermohonanSKTMUpdateStatusModal } from "./permohonan-sktm-update-status-modal";
-import { ZoomableImage } from "@/components/zoomable-image";
+import { DocumentPreview } from "@/components/document-preview";
 
 const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
 

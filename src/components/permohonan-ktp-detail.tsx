@@ -11,7 +11,7 @@ import { id } from "date-fns/locale";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { PermohonanKTPFollowUpModal } from "./permohonan-ktp-follow-up-modal";
-import { ZoomableImage } from "@/components/zoomable-image";
+import { DocumentPreview } from "@/components/document-preview";
 
 const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
 

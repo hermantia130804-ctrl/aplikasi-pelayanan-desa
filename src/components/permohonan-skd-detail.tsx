@@ -10,7 +10,7 @@ import { id } from "date-fns/locale";
 import { Edit, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { PermohonanSKDFollowUpModal } from "./permohonan-skd-follow-up-modal";
-import { ZoomableImage } from "@/components/zoomable-image";
+import { DocumentPreview } from "@/components/document-preview";
 
 const idLocale = (id && typeof id === "object" && "localize" in id) ? id : undefined;
 
