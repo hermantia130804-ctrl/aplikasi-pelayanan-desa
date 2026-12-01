@@ -160,47 +160,20 @@ export function PermohonanSKDDetail({ permohonan }: PermohonanSKDDetailProps) {
             <CardTitle>Dokumen Pendukung</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {permohonan.dokumenKK && (
-              <div>
-                <label className="text-sm font-medium text-muted-foreground">Dokumen KK</label>
-                <div className="mt-1">
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/api/berkas?jenis=skd&id=${permohonan.permohonanSKDId}&field=dokumenKK`} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Lihat Dokumen KK
-                    </Link>
-                  </Button>
-                </div>
-              </div>
-            )}
+            <div>
+              <label className="text-sm font-medium text-muted-foreground">Dokumen KK</label>
+              <DocumentPreview blobUrl={permohonan.dokumenKK} viewUrl={`/api/berkas?jenis=skd&id=${permohonan.permohonanSKDId}&field=dokumenKK`} label="Dokumen KK" downloadName="Dokumen-KK.jpg" />
+            </div>
 
-            {permohonan.dokumenKTP && (
-              <div>
-                <label className="text-sm font-medium text-muted-foreground">Dokumen KTP</label>
-                <div className="mt-1">
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/api/berkas?jenis=skd&id=${permohonan.permohonanSKDId}&field=dokumenKTP`} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Lihat Dokumen KTP
-                    </Link>
-                  </Button>
-                </div>
-              </div>
-            )}
+            <div>
+              <label className="text-sm font-medium text-muted-foreground">Dokumen KTP</label>
+              <DocumentPreview blobUrl={permohonan.dokumenKTP} viewUrl={`/api/berkas?jenis=skd&id=${permohonan.permohonanSKDId}&field=dokumenKTP`} label="Dokumen KTP" downloadName="Dokumen-KTP.jpg" />
+            </div>
 
-            {permohonan.dokumenSP && (
-              <div>
-                <label className="text-sm font-medium text-muted-foreground">Dokumen Surat Pengantar</label>
-                <div className="mt-1">
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/api/berkas?jenis=skd&id=${permohonan.permohonanSKDId}&field=dokumenSP`} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Lihat Surat Pengantar
-                    </Link>
-                  </Button>
-                </div>
-              </div>
-            )}
+            <div>
+              <label className="text-sm font-medium text-muted-foreground">Dokumen Surat Pengantar</label>
+              <DocumentPreview blobUrl={permohonan.dokumenSP} viewUrl={`/api/berkas?jenis=skd&id=${permohonan.permohonanSKDId}&field=dokumenSP`} label="Dokumen Surat Pengantar" downloadName="Dokumen-Surat-Pengantar.jpg" />
+            </div>
 
             {!permohonan.dokumenKK && !permohonan.dokumenKTP && !permohonan.dokumenSP && (
               <p className="text-sm text-muted-foreground">Tidak ada dokumen yang diunggah.</p>

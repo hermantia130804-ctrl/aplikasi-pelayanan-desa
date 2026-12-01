@@ -154,48 +154,15 @@ export function PermohonanSKTMDetail({ permohonanSKTM }: PermohonanSKTMDetailPro
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="text-sm font-medium text-muted-foreground">Dokumen KK</label>
-              {dokumenKK ? (
-                <div className="mt-2">
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/api/berkas?jenis=sktm&id=${permohonanSKTM.permohonanSKTMId}&field=dokumenKK`} target="_blank">
-                      <ExternalLinkIcon className="h-4 w-4 mr-2" />
-                      Lihat Dokumen
-                    </Link>
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground mt-2">Tidak ada dokumen</p>
-              )}
+              <DocumentPreview blobUrl={dokumenKK} viewUrl={`/api/berkas?jenis=sktm&id=${permohonanSKTM.permohonanSKTMId}&field=dokumenKK`} label="Dokumen KK" downloadName="Dokumen-KK.jpg" imgClassName="mt-2 h-40 w-full rounded-lg border object-cover" />
             </div>
             <div>
               <label className="text-sm font-medium text-muted-foreground">Dokumen KTP</label>
-              {dokumenKTP ? (
-                <div className="mt-2">
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/api/berkas?jenis=sktm&id=${permohonanSKTM.permohonanSKTMId}&field=dokumenKTP`} target="_blank">
-                      <ExternalLinkIcon className="h-4 w-4 mr-2" />
-                      Lihat Dokumen
-                    </Link>
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground mt-2">Tidak ada dokumen</p>
-              )}
+              <DocumentPreview blobUrl={dokumenKTP} viewUrl={`/api/berkas?jenis=sktm&id=${permohonanSKTM.permohonanSKTMId}&field=dokumenKTP`} label="Dokumen KTP" downloadName="Dokumen-KTP.jpg" imgClassName="mt-2 h-40 w-full rounded-lg border object-cover" />
             </div>
             <div>
               <label className="text-sm font-medium text-muted-foreground">Dokumen Pengantar</label>
-              {dokumenPengantar ? (
-                <div className="mt-2">
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/api/berkas?jenis=sktm&id=${permohonanSKTM.permohonanSKTMId}&field=dokumenPengantar`} target="_blank">
-                      <ExternalLinkIcon className="h-4 w-4 mr-2" />
-                      Lihat Dokumen
-                    </Link>
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground mt-2">Tidak ada dokumen</p>
-              )}
+              <DocumentPreview blobUrl={dokumenPengantar} viewUrl={`/api/berkas?jenis=sktm&id=${permohonanSKTM.permohonanSKTMId}&field=dokumenPengantar`} label="Dokumen Pengantar" downloadName="Dokumen-Pengantar.jpg" imgClassName="mt-2 h-40 w-full rounded-lg border object-cover" />
             </div>
           </div>
         </CardContent>

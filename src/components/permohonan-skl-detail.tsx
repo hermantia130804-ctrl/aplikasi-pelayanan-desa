@@ -163,9 +163,9 @@ export function PermohonanSKLDetail({ permohonanSKL }: PermohonanSKLDetailProps)
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-3">
-              <DetailFile label="Dokumen KK" url={`/api/berkas?jenis=skl&id=${permohonanSKLId}&field=dokumenKK`} />
-              <DetailFile label="Dokumen Pengantar" url={`/api/berkas?jenis=skl&id=${permohonanSKLId}&field=dokumenPengantar`} />
-              <DetailFile label="Dokumen Surat Lahir" url={`/api/berkas?jenis=skl&id=${permohonanSKLId}&field=dokumenSuratLahir`} />
+              <DetailFile label="Dokumen KK" blobUrl={dokumenKK} viewUrl={`/api/berkas?jenis=skl&id=${permohonanSKLId}&field=dokumenKK`} downloadName="Dokumen-KK.jpg" />
+              <DetailFile label="Dokumen Pengantar" blobUrl={dokumenPengantar} viewUrl={`/api/berkas?jenis=skl&id=${permohonanSKLId}&field=dokumenPengantar`} downloadName="Dokumen-Pengantar.jpg" />
+              <DetailFile label="Dokumen Surat Lahir" blobUrl={dokumenSuratLahir} viewUrl={`/api/berkas?jenis=skl&id=${permohonanSKLId}&field=dokumenSuratLahir`} downloadName="Dokumen-Surat-Lahir.jpg" />
             </div>
           </CardContent>
         </Card>
@@ -189,24 +189,12 @@ function DetailRow({ label, value, className = "" }: { label: string; value?: st
   );
 }
 
-function DetailFile({ label, url }: { label: string; url?: string }) {
+function DetailFile({ label, blobUrl, viewUrl, downloadName }: { label: string; blobUrl?: string | null; viewUrl: string; downloadName?: string }) {
   return (
     <div className="flex flex-col space-y-2">
       <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
       <dd className="text-sm">
-        {url ? (
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-800 hover:underline"
-          >
-            <FileCheck2 className="h-4 w-4" />
-            Lihat Dokumen
-          </a>
-        ) : (
-          <span className="text-muted-foreground">Tidak ada dokumen</span>
-        )}
+      <DocumentPreview blobUrl={blobUrl} viewUrl={viewUrl} label={label} downloadName={downloadName} />
       </dd>
     </div>
   );

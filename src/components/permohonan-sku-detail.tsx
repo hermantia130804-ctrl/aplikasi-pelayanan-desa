@@ -191,69 +191,25 @@ export function PermohonanSKUDetail({ permohonan }: PermohonanSKUDetailProps) {
               <label className="text-sm font-medium text-muted-foreground">
                 Dokumen Kartu Keluarga
               </label>
-              {permohonan.dokumenKK ? (
-                <div className="mt-1">
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/api/berkas?jenis=sku&id=${permohonan.permohonanSKUId}&field=dokumenKK`} target="_blank">
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Lihat Dokumen
-                    </Link>
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-muted-foreground">Tidak ada dokumen</p>
-              )}
+              <DocumentPreview blobUrl={permohonan.dokumenKK} viewUrl={`/api/berkas?jenis=sku&id=${permohonan.permohonanSKUId}&field=dokumenKK`} label="Dokumen Kartu Keluarga" downloadName="Dokumen-KK.jpg" />
             </div>
             <div>
               <label className="text-sm font-medium text-muted-foreground">
                 Dokumen KTP
               </label>
-              {permohonan.dokumenKTP ? (
-                <div className="mt-1">
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/api/berkas?jenis=sku&id=${permohonan.permohonanSKUId}&field=dokumenKTP`} target="_blank">
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Lihat Dokumen
-                    </Link>
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-muted-foreground">Tidak ada dokumen</p>
-              )}
+              <DocumentPreview blobUrl={permohonan.dokumenKTP} viewUrl={`/api/berkas?jenis=sku&id=${permohonan.permohonanSKUId}&field=dokumenKTP`} label="Dokumen KTP" downloadName="Dokumen-KTP.jpg" />
             </div>
             <div>
               <label className="text-sm font-medium text-muted-foreground">
                 Dokumen Surat Pengantar
               </label>
-              {permohonan.dokumenSP ? (
-                <div className="mt-1">
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/api/berkas?jenis=sku&id=${permohonan.permohonanSKUId}&field=dokumenSP`} target="_blank">
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Lihat Dokumen
-                    </Link>
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-muted-foreground">Tidak ada dokumen</p>
-              )}
+              <DocumentPreview blobUrl={permohonan.dokumenSP} viewUrl={`/api/berkas?jenis=sku&id=${permohonan.permohonanSKUId}&field=dokumenSP`} label="Dokumen Surat Pengantar" downloadName="Dokumen-Surat-Pengantar.jpg" />
             </div>
             <div>
               <label className="text-sm font-medium text-muted-foreground">
                 Dokumen Usaha
               </label>
-              {permohonan.dokumenUsaha ? (
-                <div className="mt-1">
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/api/berkas?jenis=sku&id=${permohonan.permohonanSKUId}&field=dokumenUsaha`} target="_blank">
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Lihat Dokumen
-                    </Link>
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-muted-foreground">Tidak ada dokumen</p>
-              )}
+              <DocumentPreview blobUrl={permohonan.dokumenUsaha} viewUrl={`/api/berkas?jenis=sku&id=${permohonan.permohonanSKUId}&field=dokumenUsaha`} label="Dokumen Usaha" downloadName="Dokumen-Usaha.jpg" />
             </div>
           </CardContent>
         </Card>

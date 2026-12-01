@@ -140,8 +140,8 @@ export function PermohonanKTPDetail({ permohonanKTP }: PermohonanKTPDetailProps)
             <h2 className="font-semibold mb-2">IV. Dokumen</h2>
             <Separator className="mb-2" />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <DetailFile label="Dokumen KK" url={`/api/berkas?jenis=ktp&id=${permohonanKtpId}&field=dokumenKK`} />
-              <DetailFile label="Dokumen Pengantar" url={`/api/berkas?jenis=ktp&id=${permohonanKtpId}&field=dokumenPengantar`} />
+              <DetailFile label="Dokumen KK" blobUrl={dokumenKK} viewUrl={`/api/berkas?jenis=ktp&id=${permohonanKtpId}&field=dokumenKK`} downloadName="Dokumen-KK.jpg" />
+              <DetailFile label="Dokumen Pengantar" blobUrl={dokumenPengantar} viewUrl={`/api/berkas?jenis=ktp&id=${permohonanKtpId}&field=dokumenPengantar`} downloadName="Dokumen-Pengantar.jpg" />
             </div>
           </section>
           {/* Catatan */}
@@ -175,23 +175,11 @@ function DetailRow({ label, value, className = "" }: { label: string; value?: st
   );
 }
 
-function DetailFile({ label, url }: { label: string; url?: string }) {
+function DetailFile({ label, blobUrl, viewUrl, downloadName }: { label: string; blobUrl?: string | null; viewUrl: string; downloadName?: string }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-xs text-gray-500">{label}</span>
-      {url ? (
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-1 text-blue-600 hover:underline text-sm font-medium"
-        >
-          <FileCheck2 className="w-4 h-4" />
-          Lihat Dokumen
-        </a>
-      ) : (
-        <span className="text-gray-400 text-sm">-</span>
-      )}
+      <DocumentPreview blobUrl={blobUrl} viewUrl={viewUrl} label={label} downloadName={downloadName} />
     </div>
   );
 } 
