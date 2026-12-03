@@ -600,9 +600,12 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
   });
 
   // ===== KK Warga: format helpers & constants =====
-  const formatEnumKK = (val: string): string => val ? val.replace(/_/g, ' ') : '-';
+  const formatEnumKK = (val: string): string => {
+    if (!val || val === 'undefined') return '-';
+    return val.replace(/_/g, ' ');
+  };
   const formatGolDarahKK = (val: string): string => {
-    if (!val || val === 'TIDAK_TAHU') return 'TIDAK TAHU';
+    if (!val || val === 'TIDAK_TAHU' || val === 'undefined') return 'TIDAK TAHU';
     return val.replace(/_/g, '').replace('PLUS', '+').replace('MIN', '-');
   };
   const formatTanggalLahirKK = (iso: string): string => {
@@ -618,31 +621,36 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
     const rows = [...members, ...Array(Math.max(0, 10 - members.length)).fill(null)].slice(0, 10);
     const cellL = 'border border-gray-600 px-1 py-0.5 text-[8px] text-left';
     const cellC = 'border border-gray-600 px-1 py-0.5 text-[8px] text-center';
-    const hdr = 'border border-gray-600 px-1 py-0.5 text-[7px] font-bold bg-gray-100 text-center';
-    const num = 'border border-gray-600 px-1 py-0.5 text-[6px] bg-gray-100 text-center';
+    const hdr = 'border border-gray-600 px-1 py-0.5 text-[7px] font-bold bg-gray-200 text-center';
+    const num = 'border border-gray-600 px-1 py-0.5 text-[6px] bg-gray-200 text-center';
+    const labelClass = 'font-semibold inline-block';
     return (
-      <div className="bg-white p-2 text-black" style={{ fontFamily: 'Calibri, Arial, sans-serif' }}>
-        {/* Header zone: 3 kolom — logo | title+NoKK | info block. TANPA garis pemisah */}
-        <div className="flex gap-2 mb-1">
-          <div className="flex flex-col items-center shrink-0" style={{ width: '65px' }}>
-            <img src={GARUDA_KK_IMG} alt="Garuda" style={{ width: '55px', height: '60px' }} />
-            <div className="text-[7px] font-bold text-center mt-0.5 leading-tight">REPUBLIK<br/>INDONESIA</div>
+      <div className="bg-white p-3 text-black" style={{ fontFamily: 'Calibri, Arial, sans-serif', width: '100%' }}>
+        {/* Header zone: logo (left) + title (center) + info block (right). TANPA garis pemisah */}
+        <div className="flex gap-3 mb-2 items-start">
+          {/* Logo Garuda + REPUBLIK INDONESIA */}
+          <div className="flex flex-col items-center shrink-0" style={{ width: '90px' }}>
+            <img src={GARUDA_KK_IMG} alt="Garuda" style={{ width: '75px', height: '82px' }} />
+            <div className="text-[8px] font-bold text-center mt-1 leading-tight">REPUBLIK<br/>INDONESIA</div>
           </div>
-          <div className="flex flex-col items-center justify-center shrink-0" style={{ width: '170px' }}>
-            <div className="text-[14px] font-bold tracking-wide">KARTU KELUARGA</div>
-            <div className="text-[10px] font-mono font-bold">No. {kk.noKk}</div>
+          {/* Title + No KK */}
+          <div className="flex flex-col items-center justify-start shrink-0" style={{ width: '200px', paddingTop: '5px' }}>
+            <div className="text-[16px] font-bold tracking-wider">KARTU KELUARGA</div>
+            <div className="text-[12px] font-mono font-bold mt-1">No. {kk.noKk}</div>
           </div>
-          <div className="flex-1 grid grid-cols-2 gap-x-3 gap-y-0 text-[8px] pt-0.5">
-            <div><span className="font-semibold">Nama Kepala Keluarga</span> : {kk.namaKK}</div>
-            <div><span className="font-semibold">Desa/Kelurahan</span> : {rtInfo?.kelurahan || 'SUKAMAJU'}</div>
-            <div><span className="font-semibold">Alamat</span> : {kk.alamat}</div>
-            <div><span className="font-semibold">Kecamatan</span> : {rtInfo?.kecamatan || 'CIBUNGBULANG'}</div>
-            <div><span className="font-semibold">RT/RW</span> : {kk.noRt} / {kk.noRw}</div>
-            <div><span className="font-semibold">Kabupaten/Kota</span> : {rtInfo?.kabupaten || 'BOGOR'}</div>
-            <div><span className="font-semibold">Kode Pos</span> : 16630</div>
-            <div><span className="font-semibold">Provinsi</span> : {rtInfo?.provinsi || 'JAWA BARAT'}</div>
+          {/* Info block: 2 sub-kolom dengan colon */}
+          <div className="flex-1 grid grid-cols-2 gap-x-4 gap-y-0 text-[8px] pt-1">
+            <div><span className={labelClass}>Nama Kepala Keluarga</span> : {kk.namaKK}</div>
+            <div><span className={labelClass}>Desa/Kelurahan</span> : {rtInfo?.kelurahan || 'SUKAMAJU'}</div>
+            <div><span className={labelClass}>Alamat</span> : {kk.alamat}</div>
+            <div><span className={labelClass}>Kecamatan</span> : {rtInfo?.kecamatan || 'CIBUNGBULANG'}</div>
+            <div><span className={labelClass}>RT/RW</span> : {kk.noRt} / {kk.noRw}</div>
+            <div><span className={labelClass}>Kabupaten/Kota</span> : {rtInfo?.kabupaten || 'BOGOR'}</div>
+            <div><span className={labelClass}>Kode Pos</span> : 16630</div>
+            <div><span className={labelClass}>Provinsi</span> : {rtInfo?.provinsi || 'JAWA BARAT'}</div>
           </div>
         </div>
+        {/* Table A */}
         <table className="w-full border-collapse">
           <thead>
             <tr>
@@ -655,7 +663,7 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
               <th className={hdr} style={{ width: '7%' }}>Agama</th>
               <th className={hdr} style={{ width: '10%' }}>Pendidikan</th>
               <th className={hdr} style={{ width: '12%' }}>Jenis Pekerjaan</th>
-              <th className={hdr} style={{ width: '7%' }}>Gol. Darah</th>
+              <th className={hdr} style={{ width: '7%' }}>Golongan Darah</th>
             </tr>
             <tr>
               <th className={num}>(1)</th>
@@ -686,13 +694,14 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
             ))}
           </tbody>
         </table>
+        {/* Table B */}
         <table className="w-full border-collapse">
           <thead>
             <tr>
               <th className={hdr} style={{ width: '3%' }}>No.</th>
               <th className={hdr} style={{ width: '10%' }}>Status Perkawinan</th>
               <th className={hdr} style={{ width: '9%' }}>Tanggal Perkawinan</th>
-              <th className={hdr} style={{ width: '12%' }}>Status Hub. Dlm Keluarga</th>
+              <th className={hdr} style={{ width: '12%' }}>Status Hubungan Dalam Keluarga</th>
               <th className={hdr} style={{ width: '8%' }}>Kewarganegaraan</th>
               <th className={hdr} style={{ width: '10%' }}>No. Paspor</th>
               <th className={hdr} style={{ width: '10%' }}>No. KITAP</th>
@@ -727,24 +736,27 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
             ))}
           </tbody>
         </table>
-        <div className="grid grid-cols-3 gap-2 mt-2 text-[8px]">
+        {/* Footer: 3 zona */}
+        <div className="grid grid-cols-3 gap-3 mt-3 text-[8px]">
           <div className="text-left">
             <div>Dikeluarkan Tanggal:</div>
-            <div className="font-bold">{new Date().getDate()}-{new Date().getMonth() + 1}-{new Date().getFullYear()}</div>
+            <div className="font-bold border border-gray-400 inline-block px-1 mt-0.5">{new Date().getDate()}-{new Date().getMonth() + 1}-{new Date().getFullYear()}</div>
           </div>
           <div className="text-center">
             <div>Kepala Keluarga</div>
-            <div className="font-bold underline" style={{ marginTop: '40px' }}>{kk.namaKK}</div>
+            <div className="font-bold underline" style={{ marginTop: '45px' }}>{kk.namaKK}</div>
             <div className="text-[6px] mt-0.5">Tanda Tangan/Cap Jempol</div>
           </div>
           <div className="text-center">
             <div>KEPALA UPT KEPENDUDUKAN DAN<br/>PENCATATAN SIPIL WILAYAH III KAB.BOGOR</div>
-            <img src={QR_KK_IMG} alt="QR" style={{ width: '60px', height: '60px', margin: '3px auto', display: 'block' }} />
+            <img src={QR_KK_IMG} alt="QR" style={{ width: '65px', height: '65px', margin: '3px auto', display: 'block' }} />
             <div className="font-bold underline">IR. TATENG SUHENDI, MM</div>
             <div className="text-[7px]">NIP. 196507082007011006</div>
           </div>
         </div>
-        <div className="text-center text-[6px] mt-1">diterbitkan oleh aplikasi desa sukamaju oleh rt</div>
+        <div className="text-center text-[6px] mt-1">
+          Dokumen ini telah ditandatangani secara elektronik menggunakan sertifikat elektronik yang diterbitkan oleh Balai Sertifikasi Elektronik (BSrE), BSSN
+        </div>
       </div>
     );
   };
@@ -754,9 +766,12 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
     const rows = [...members, ...Array(Math.max(0, 10 - members.length)).fill(null)].slice(0, 10);
     const today = new Date();
     const tglCetak = `${String(today.getDate()).padStart(2, '0')}-${String(today.getMonth() + 1).padStart(2, '0')}-${today.getFullYear()}`;
-    const fmtEnum = (val: string) => val ? val.replace(/_/g, ' ') : '-';
+    const fmtEnum = (val: string) => {
+      if (!val || val === 'undefined') return '-';
+      return val.replace(/_/g, ' ');
+    };
     const fmtGolDarah = (val: string) => {
-      if (!val || val === 'TIDAK_TAHU') return 'TIDAK TAHU';
+      if (!val || val === 'TIDAK_TAHU' || val === 'undefined') return 'TIDAK TAHU';
       return val.replace(/_/g, '').replace('PLUS', '+').replace('MIN', '-');
     };
     const fmtTglLahir = (iso: string) => {
@@ -780,26 +795,27 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
 <title>Kartu Keluarga - ${kk.noKk}</title>
 <style>
   @page { size: A4 landscape; margin: 8mm; }
+  @media print { @page { size: A4 landscape; margin: 8mm; } }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { font-family: 'Calibri', 'Arial', sans-serif; font-size: 8pt; color: #000; }
+  html, body { font-family: 'Calibri', 'Arial', sans-serif; font-size: 8pt; color: #000; width: 100%; }
   .page { width: 100%; }
-  .header-zone { display: flex; gap: 10px; margin-bottom: 3px; align-items: flex-start; }
-  .garuda-block { display: flex; flex-direction: column; align-items: center; gap: 1px; flex-shrink: 0; width: 65px; }
-  .garuda-logo { width: 55px; height: 60px; }
-  .garuda-block .ri { font-size: 7pt; font-weight: bold; text-align: center; line-height: 1.1; }
-  .title-block { display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; width: 170px; padding-top: 5px; }
-  .title-block .kk-title { font-size: 14pt; font-weight: bold; letter-spacing: 1px; }
-  .title-block .no-kk { font-size: 10pt; font-family: 'Courier New', monospace; font-weight: bold; }
-  .info-block { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 15px; font-size: 7.5pt; padding-top: 2px; }
+  .header-zone { display: flex; gap: 12px; margin-bottom: 4px; align-items: flex-start; }
+  .garuda-block { display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; width: 90px; }
+  .garuda-logo { width: 75px; height: 82px; }
+  .garuda-block .ri { font-size: 8pt; font-weight: bold; text-align: center; line-height: 1.1; }
+  .title-block { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; width: 200px; padding-top: 5px; }
+  .title-block .kk-title { font-size: 16pt; font-weight: bold; letter-spacing: 2px; }
+  .title-block .no-kk { font-size: 12pt; font-family: 'Courier New', monospace; font-weight: bold; margin-top: 2px; }
+  .info-block { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; font-size: 8pt; padding-top: 3px; }
   .info-block .label { font-weight: normal; }
   .info-block .val { font-weight: bold; }
   table { width: 100%; border-collapse: collapse; margin-bottom: 0; }
-  th, td { border: 0.5px solid #000; padding: 1px 2px; font-size: 7pt; }
-  th { font-weight: normal; text-align: center; }
+  th, td { border: 1px solid #000; padding: 1px 2px; font-size: 7.5pt; }
+  th { font-weight: bold; text-align: center; background-color: #e0e0e0; }
   td.c { text-align: center; }
   td.l { text-align: left; }
-  th.num { font-size: 6pt; }
-  .footer { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-top: 6px; font-size: 8pt; }
+  th.num { font-size: 6pt; font-weight: normal; background-color: #e0e0e0; }
+  .footer { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 8px; font-size: 8pt; }
   .footer-left { text-align: left; }
   .footer-center { text-align: center; }
   .footer-right { text-align: center; }
@@ -807,11 +823,11 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
   .footer-center .name { font-weight: bold; text-decoration: underline; margin-top: 50px; }
   .footer-center .caption { font-size: 6pt; margin-top: 2px; }
   .footer-right .heading { margin-bottom: 2px; }
-  .footer-right .qr { width: 70px; height: 70px; margin: 3px auto; display: block; }
-  .footer-right .name { font-weight: bold; text-decoration: underline; margin-top: 3px; }
+  .footer-right .qr { width: 70px; height: 70px; margin: 4px auto; display: block; }
+  .footer-right .name { font-weight: bold; text-decoration: underline; margin-top: 4px; }
   .footer-right .nip { font-size: 7pt; margin-top: 1px; }
-  .bottom-strip { margin-top: 4px; padding: 1px; font-size: 6.5pt; text-align: center; }
-  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  .date-box { display: inline-block; border: 1px solid #000; padding: 1px 4px; font-weight: bold; margin-top: 2px; }
+  .bottom-strip { margin-top: 5px; padding: 2px; font-size: 6.5pt; text-align: center; }
 </style>
 </head>
 <body>
@@ -838,24 +854,24 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
   </div>
   <table>
     <thead>
-      <tr><th style="width:3%">No.</th><th style="width:13%">Nama Lengkap</th><th style="width:12%">NIK</th><th style="width:8%">Jenis Kelamin</th><th style="width:10%">Tempat Lahir</th><th style="width:9%">Tanggal Lahir</th><th style="width:7%">Agama</th><th style="width:10%">Pendidikan</th><th style="width:12%">Jenis Pekerjaan</th><th style="width:7%">Gol. Darah</th></tr>
+      <tr><th style="width:3%">No.</th><th style="width:13%">Nama Lengkap</th><th style="width:12%">NIK</th><th style="width:8%">Jenis Kelamin</th><th style="width:10%">Tempat Lahir</th><th style="width:9%">Tanggal Lahir</th><th style="width:7%">Agama</th><th style="width:10%">Pendidikan</th><th style="width:12%">Jenis Pekerjaan</th><th style="width:7%">Golongan Darah</th></tr>
       <tr><th class="num">(1)</th><th class="num" colspan="2">(2)</th><th class="num">(3)</th><th class="num">(4)</th><th class="num">(5)</th><th class="num">(6)</th><th class="num">(7)</th><th class="num">(8)</th><th class="num">(9)</th></tr>
     </thead>
     <tbody>${tableARows}</tbody>
   </table>
   <table>
     <thead>
-      <tr><th style="width:3%">No.</th><th style="width:10%">Status Perkawinan</th><th style="width:9%">Tanggal Perkawinan</th><th style="width:12%">Status Hub. Dlm Keluarga</th><th style="width:8%">Kewarganegaraan</th><th style="width:10%">No. Paspor</th><th style="width:10%">No. KITAP</th><th style="width:19%">Nama Ayah</th><th style="width:19%">Nama Ibu</th></tr>
+      <tr><th style="width:3%">No.</th><th style="width:10%">Status Perkawinan</th><th style="width:9%">Tanggal Perkawinan</th><th style="width:12%">Status Hubungan Dalam Keluarga</th><th style="width:8%">Kewarganegaraan</th><th style="width:10%">No. Paspor</th><th style="width:10%">No. KITAP</th><th style="width:19%">Nama Ayah</th><th style="width:19%">Nama Ibu</th></tr>
       <tr><th></th><th class="num">(10)</th><th class="num">(11)</th><th class="num">(12)</th><th class="num">(13)</th><th class="num">(14)</th><th class="num">(15)</th><th class="num">(16)</th><th class="num">(17)</th></tr>
     </thead>
     <tbody>${tableBRows}</tbody>
   </table>
   <div class="footer">
-    <div class="footer-left">Dikeluarkan Tanggal:<br/><strong>${tglCetak}</strong></div>
+    <div class="footer-left">Dikeluarkan Tanggal:<br/><span class="date-box">${tglCetak}</span></div>
     <div class="footer-center"><div class="heading">Kepala Keluarga</div><div class="name">${kk.namaKK}</div><div class="caption">Tanda Tangan/Cap Jempol</div></div>
     <div class="footer-right"><div class="heading">KEPALA UPT KEPENDUDUKAN DAN<br>PENCATATAN SIPIL WILAYAH III KAB.BOGOR</div><img src="${QR_KK_IMG}" class="qr" /><div class="name">IR. TATENG SUHENDI, MM</div><div class="nip">NIP. 196507082007011006</div></div>
   </div>
-  <div class="bottom-strip">diterbitkan oleh aplikasi desa sukamaju oleh rt</div>
+  <div class="bottom-strip">Dokumen ini telah ditandatangani secara elektronik menggunakan sertifikat elektronik yang diterbitkan oleh Balai Sertifikasi Elektronik (BSrE), BSSN</div>
 </div>
 <script>window.onload = function() { window.print(); }</script>
 </body>
@@ -865,6 +881,7 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
     printWindow.document.write(html);
     printWindow.document.close();
   };
+
 
 
 
