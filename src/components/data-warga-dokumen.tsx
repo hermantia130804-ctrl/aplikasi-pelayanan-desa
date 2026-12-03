@@ -841,8 +841,30 @@ const OCR_FONT_B64 = "d09GMgABAAAAAFz8AA8AAAAAt8QAAFyaAAEAAAAAAAAAAAAAAAAAAAAAAA
   .nip { font-size:7pt; margin-top:1px; }
   .date-box { display:inline-block; border:1px solid #000; padding:1px 4px; font-weight:bold; }
   .bottom-strip { margin-top:4px; padding:2px; font-size:6.5pt; text-align:center; }
+  /* WATERMARK - print only */
+  .watermark { display:none; }
+  @media print {
+    .watermark {
+      display: block;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-35deg);
+      font-size: 96pt;
+      font-weight: bold;
+      color: #9a9a9a;
+      opacity: 0.28;
+      white-space: nowrap;
+      z-index: 0;
+      pointer-events: none;
+      letter-spacing: 6px;
+      font-family: 'Arial','Helvetica',sans-serif;
+    }
+    .page { position: relative; z-index: 1; }
+  }
 </style></head>
 <body>
+<div class="watermark">APLIKASI DESA SUKAMAJU</div>
 <div class="page">
   <div class="header-zone">
     <div class="garuda-block">
@@ -894,7 +916,7 @@ const OCR_FONT_B64 = "d09GMgABAAAAAFz8AA8AAAAAt8QAAFyaAAEAAAAAAAAAAAAAAAAAAAAAAA
   <div class="footer">
     <div class="footer-left">Dikeluarkan Tanggal: <span class="date-box">${tglCetak}</span></div>
     <div class="footer-center"><div class="sig-heading">Kepala Keluarga</div><div class="sig-space"></div><div class="name">${kk.namaKK}</div><div class="caption">Tanda Tangan/Cap Jempol</div></div>
-    <div class="footer-right"><div class="sig-heading">KEPALA UPT KEPENDUDUKAN DAN PENCATATAN SIPIL WILAYAH III KAB.BOGOR</div><div class="sig-space"><img src="${QR_KK_IMG}" class="qr"/></div><div class="name">IR. TATENG SUHENDI, MM</div><div class="nip">NIP. 196507082007011006</div></div>
+    <div class="footer-right"><div class="sig-heading" style="flex-direction:column;gap:0;line-height:1.15;"><span>KEPALA UPT KEPENDUDUKAN DAN</span><span>PENCATATAN SIPIL WILAYAH III KAB.BOGOR</span></div><div class="sig-space"><img src="${QR_KK_IMG}" class="qr"/></div><div class="name">IR. TATENG SUHENDI, MM</div><div class="nip">NIP. 196507082007011006</div></div>
   </div>
   <div class="bottom-strip">Dokumen ini telah ditandatangani secara elektronik menggunakan sertifikat elektronik yang diterbitkan oleh Balai Sertifikasi Elektronik (BSrE), BSSN</div>
 </div>
