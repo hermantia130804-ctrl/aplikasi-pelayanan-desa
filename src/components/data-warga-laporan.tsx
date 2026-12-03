@@ -99,95 +99,6 @@ const summarySections = [
   { key: 'datang' as const, label: 'DATANG' },
 ];
 
-// ===== Build print HTML dari laporanData (client-side, no server call) =====
-// Layout mengikuti template LAMPIT RT: judul + 3 tabel (umur kiri/kanan + ringkasan 8 section)
-// + kotak KETERANGAN PERUBAHAN PENDUDUK + tanda tangan. Print via window.print() di tab baru.
-// Tidak butuh LibreOffice / konversi server → jalan di Vercel + semua browser.
-function buildPrintHtml(data: LaporanData, keterangan: string): string {
-  const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const bulanName = BULAN[data.bulan - 1] ?? '';
-  const rtLabel = data.rtLabel ?? 'RT 001 RW 002';
-  const today = new Date().getDate();
-
-  // Left table: header + age rows (0-11 BLN + 1-38) + JUMLAH total
-  const leftRows = data.leftAges.map(item => {
-    const cls = item.label === 'JUMLAH' ? ' class="bold bg"' : '';
-    return `<tr><td${cls}>${esc(item.label)}</td><td${cls}>${item.l ?? ''}</td><td${cls}>${item.p ?? ''}</td></tr>`;
-  }).join('');
-  const leftTable = `<table><tr><th class="bg">USIA</th><th class="bg">L</th><th class="bg">P</th></tr>${leftRows}<tr><td class="bold bg">JUMLAH</td><td class="bold bg">${data.totalLeftL}</td><td class="bold bg">${data.totalLeftP}</td></tr></table>`;
-
-  // Right table: header + age rows (39-74 + 75+) + JUMLAH
-  const rightData = data.rightAges.filter(r => r.label !== 'JUMLAH');
-  const rightJumlah = data.rightAges.find(r => r.label === 'JUMLAH');
-  const rightRows = rightData.map(item =>
-    `<tr><td>${esc(item.label)}</td><td>${item.l ?? ''}</td><td>${item.p ?? ''}</td></tr>`
-  ).join('');
-  const rightTable = `<table><tr><th class="bg">USIA</th><th class="bg">L</th><th class="bg">P</th></tr>${rightRows}<tr><td class="bold bg">JUMLAH</td><td class="bold bg">${rightJumlah?.l || 0}</td><td class="bold bg">${rightJumlah?.p || 0}</td></tr></table>`;
-
-  // Summary: 8 sections stacked vertikal (label | L | P | JUMLAH)
-  const sumSections = summarySections.map(s => {
-    const item = data.summary[s.key];
-    return `<table class="sum-sec"><tr><td colspan="3" class="bg bold">${s.label}</td></tr><tr><td class="bg">L</td><td class="bg">P</td><td class="bg">JUMLAH</td></tr><tr><td>${item.l}</td><td>${item.p}</td><td class="bold">${item.l + item.p}</td></tr></table>`;
-  }).join('');
-
-  return `<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<title>Laporan_Bulanan_${bulanName}_${data.tahun}</title>
-<style>
-  @page { size: legal portrait; margin: 1.2cm; }
-  * { box-sizing: border-box; }
-  body { font-family: 'Times New Roman', Times, serif; font-size: 8pt; color: #000; margin: 0; padding: 8px; }
-  .title { text-align: center; margin-bottom: 6px; }
-  .title h1 { font-size: 10pt; font-weight: bold; margin: 0; letter-spacing: 0.3px; }
-  .title .sub { font-size: 9pt; margin: 1px 0; }
-  .tables { display: flex; gap: 8px; align-items: flex-start; justify-content: center; }
-  table { border-collapse: collapse; }
-  table td, table th { border: 0.5pt solid #000; padding: 1px 4px; text-align: center; font-size: 8pt; line-height: 1.15; font-weight: normal; }
-  th { font-weight: bold; }
-  .bold { font-weight: bold; }
-  .bg { background: #e5e5e5; }
-  .sum-sec { margin-bottom: 4px; }
-  .summary-wrap { display: flex; flex-direction: column; }
-  .ket { margin-top: 10px; border: 0.5pt solid #000; }
-  .ket-hdr { background: #e5e5e5; text-align: center; font-weight: bold; padding: 2px; border-bottom: 0.5pt solid #000; font-size: 8pt; }
-  .ket-body { padding: 4px; min-height: 48px; font-size: 8pt; white-space: pre-wrap; text-align: left; }
-  .sig { margin-top: 14px; text-align: right; font-size: 8pt; }
-  .sig-space { height: 34px; }
-  .hint { position: fixed; top: 4px; right: 8px; font: 10px sans-serif; color: #333; background: #fff; padding: 3px 8px; border: 1px solid #ccc; border-radius: 3px; z-index: 10; }
-  @media print { .hint { display: none; } body { padding: 0; } }
-</style>
-</head>
-<body>
-<div class="hint">Tekan Ctrl+P untuk cetak &middot; tutup tab ini setelah selesai</div>
-<div class="title">
-  <h1>LAPORAN DATA (LAHIR, MENINGGAL, PINDAH DAN DATANG) PENDUDUK</h1>
-  <div class="sub">DESA SUKAMAJU KECAMATAN CIBUNGBULANG KABUPATEN BOGOR</div>
-  <div class="sub">${esc(rtLabel)} BULAN ${bulanName} TAHUN ${data.tahun}</div>
-</div>
-<div class="tables">
-  ${leftTable}
-  ${rightTable}
-  <div class="summary-wrap">${sumSections}</div>
-</div>
-<div class="ket">
-  <div class="ket-hdr">KETERANGAN PERUBAHAN PENDUDUK</div>
-  <div class="ket-body">${esc(keterangan || '')}</div>
-</div>
-<div class="sig">
-  <div>CIBUNGBULANG, ${today} ${bulanName} ${data.tahun}</div>
-  <div>KETUA ${esc(rtLabel)}</div>
-  <div class="sig-space"></div>
-  <div>( ................................................ )</div>
-</div>
-<script>
-  (function(){ var d=function(){try{window.focus();window.print();}catch(e){}}; if(document.readyState==='complete'){setTimeout(d,300);}else{window.onload=function(){setTimeout(d,300);};} })();
-</script>
-</body>
-</html>`;
-}
-
 interface TabLaporanProps {
   isAdmin?: boolean;
   isActive?: boolean;
@@ -208,7 +119,6 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
   const [saveMsg, setSaveMsg] = useState('');
   const [keterangan, setKeterangan] = useState('');
   const [savingKeterangan, setSavingKeterangan] = useState(false);
-  const [cetakLoading, setCetakLoading] = useState(false);
 
   // Load saved list on mount
   const loadSavedLaporan = async () => {
@@ -351,30 +261,233 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
     s => s.bulan === parseInt(bulan) && s.tahun === parseInt(tahun)
   );
 
-  // CETAK / PRINT — pakai HTML print (window.print) dengan layout LAMPIT.
-  // Data sudah ada di client state (laporanData) → bangun HTML print langsung,
-  // buka tab baru, auto-print. Tidak butuh server call / LibreOffice → jalan di Vercel.
-  const cetakLaporan = async () => {
+  // ===== CETAK / PRINT — HTML print yang EXACT match dengan template PDF/Excel =====
+  // Grid: 57 baris × 11 kolom, mirror template TEMPLET LAMPIT RT.xlsx persis.
+  // Col A=USIA kiri, B=L kiri, C=P kiri, D=spacer, E=USIA kanan, F=L kanan, G=P kanan,
+  // H=spacer, I=summary label, J=summary P, K=JUMLAH
+  const cetakLaporan = () => {
     if (!laporanData) return;
-    setCetakLoading(true);
-    try {
-      const html = buildPrintHtml(laporanData, keterangan);
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) {
-        // Popup diblokir — kasih pesan, user enable popup lalu klik Cetak lagi.
-        setSaveMsg('Popup diblokir browser. Izinkan popup untuk situs ini lalu klik Cetak lagi.');
-        return;
-      }
-      printWindow.document.open();
-      printWindow.document.write(html);
-      printWindow.document.close();
-      setSaveMsg('');
-    } catch (error) {
-      console.error('Cetak error:', error);
-      setSaveMsg('Terjadi kesalahan saat mencetak. Coba lagi.');
-    } finally {
-      setCetakLoading(false);
+    const data = laporanData;
+    const b = BULAN[data.bulan - 1];
+    const rtLabel = data.rtLabel || 'RT 001 RW 002';
+
+    // ===== Build cell map: "row,col" -> cell spec =====
+    type Cell = {
+      content?: string;
+      rowspan?: number;
+      colspan?: number;
+      bold?: boolean;
+      border?: boolean; // default true
+      align?: 'center' | 'left';
+    };
+    const cells = new Map<string, Cell>();
+    const setCell = (row: number, col: number, spec: Cell) => cells.set(`${row},${col}`, spec);
+
+    // Row 1-3: Title (merged A:K)
+    setCell(1, 1, { content: 'LAPORAN  DATA (LAHIR, MATI, PINDAH DAN DATANG) PENDUDUK', colspan: 11, bold: true, border: false, align: 'center' });
+    setCell(2, 1, { content: 'DESA SUKAMAJU KECAMATAN CIBUNGBULANG KABUPATEN BOGOR', colspan: 11, border: false, align: 'center' });
+    setCell(3, 1, { content: `${rtLabel} TAHUN ${data.tahun}`, colspan: 11, border: false, align: 'center' });
+
+    // Row 5-6: Headers (rowspan=2 untuk USIA/L/P kiri & kanan, PENDUDUK header colspan=2 rowspan=2)
+    setCell(5, 1, { content: 'USIA', rowspan: 2, bold: true });
+    setCell(5, 2, { content: 'L', rowspan: 2, bold: true });
+    setCell(5, 3, { content: 'P', rowspan: 2, bold: true });
+    setCell(5, 4, { content: '', rowspan: 2, border: false }); // spacer D
+    setCell(5, 5, { content: 'USIA', rowspan: 2, bold: true });
+    setCell(5, 6, { content: 'L', rowspan: 2, bold: true });
+    setCell(5, 7, { content: 'P', rowspan: 2, bold: true });
+    setCell(5, 8, { content: '', rowspan: 2, border: false }); // spacer H
+    setCell(5, 9, { content: 'PENDUDUK', colspan: 2, rowspan: 2, bold: true });
+    setCell(5, 11, { content: 'JUMLAH', rowspan: 3, bold: true }); // K5:K7
+
+    // Row 7: L/P sub-header for PENDUDUK
+    setCell(7, 9, { content: 'L', bold: true });
+    setCell(7, 10, { content: 'P', bold: true });
+
+    // Left age table (rows 7-45): 0-11 BLN + ages 1-38 = 39 rows
+    for (let i = 0; i < data.leftAges.length; i++) {
+      const row = 7 + i;
+      const a = data.leftAges[i];
+      setCell(row, 1, { content: String(a.label) });
+      setCell(row, 2, { content: String(a.l ?? 0) });
+      setCell(row, 3, { content: String(a.p ?? 0) });
     }
+
+    // Right age table (rows 7-43): ages 39-75+ = 37 rows
+    const rightData = data.rightAges.filter(r => r.label !== 'JUMLAH');
+    for (let i = 0; i < rightData.length; i++) {
+      const row = 7 + i;
+      const a = rightData[i];
+      setCell(row, 5, { content: String(a.label) });
+      setCell(row, 6, { content: String(a.l ?? 0) });
+      setCell(row, 7, { content: String(a.p ?? 0) });
+    }
+    // Right JUMLAH (row 44-45 merged)
+    const rightJumlah = data.rightAges.find(r => r.label === 'JUMLAH');
+    setCell(44, 5, { content: 'JUMLAH', rowspan: 2, bold: true });
+    setCell(44, 6, { content: String(rightJumlah?.l ?? 0), rowspan: 2, bold: true });
+    setCell(44, 7, { content: String(rightJumlah?.p ?? 0), rowspan: 2, bold: true });
+
+    // ===== 8 Summary sections — start rows: 5, 11, 17, 23, 29, 35, 41, 47 =====
+    // Pattern per section (start row r):
+    //   I{r}:J{r+1} = section name (colspan=2, rowspan=2)
+    //   K{r}:K{r+2} = JUMLAH header (rowspan=3)
+    //   I{r+2}=L, J{r+2}=P
+    //   I{r+3}:I{r+4} = data L (rowspan=2)
+    //   J{r+3}:J{r+4} = data P (rowspan=2)
+    //   K{r+3}:K{r+4} = SUM result (rowspan=2)
+    const summaries = [
+      { name: 'PENDUDUK', key: 'penduduk' as const, startRow: 5 },
+      { name: 'WAJIB KTP 17+', key: 'wajibKTP' as const, startRow: 11 },
+      { name: 'KARTU KELUARGA', key: 'kartuKeluarga' as const, startRow: 17 },
+      { name: 'PENDUDUK SEMENTARA', key: 'pendudukSementara' as const, startRow: 23 },
+      { name: 'LAHIR', key: 'lahir' as const, startRow: 29 },
+      { name: 'MATI', key: 'mati' as const, startRow: 35 },
+      { name: 'PINDAH', key: 'pindah' as const, startRow: 41 },
+      { name: 'DATANG', key: 'datang' as const, startRow: 47 },
+    ];
+    for (const sec of summaries) {
+      const r = sec.startRow;
+      const d = data.summary[sec.key];
+      setCell(r, 9, { content: sec.name, colspan: 2, rowspan: 2, bold: true });
+      // K JUMLAH header (rowspan=3) — skip if already set by previous section overlap
+      if (!cells.has(`${r},11`)) {
+        setCell(r, 11, { content: 'JUMLAH', rowspan: 3, bold: true });
+      }
+      setCell(r + 2, 9, { content: 'L', bold: true });
+      setCell(r + 2, 10, { content: 'P', bold: true });
+      setCell(r + 3, 9, { content: String(d.l), rowspan: 2, bold: true });
+      setCell(r + 3, 10, { content: String(d.p), rowspan: 2, bold: true });
+      setCell(r + 3, 11, { content: String(d.l + d.p), rowspan: 2, bold: true });
+    }
+
+    // ===== KETERANGAN PERUBAHAN PENDUDUK =====
+    // A47:G48 = header (colspan=7, rowspan=2)
+    // A49:G51 = body (colspan=7, rowspan=3)
+    setCell(47, 1, { content: 'KETERANGAN PERUBAHAN PENDUDUK', colspan: 7, rowspan: 2, bold: true });
+    setCell(49, 1, { content: keterangan || '', colspan: 7, rowspan: 3, align: 'left' });
+
+    // ===== Signature (right side, rows 53-57) =====
+    const today = new Date();
+    const tglCetak = `${today.getDate()} ${b} ${data.tahun}`;
+    setCell(53, 7, { content: `CIBUNGBULANG, ${tglCetak}`, colspan: 5, border: false, align: 'center' });
+    setCell(54, 7, { content: `KETUA ${rtLabel}`, colspan: 5, border: false, align: 'center' });
+    setCell(57, 7, { content: '( ................................................ )', colspan: 5, border: false, align: 'center' });
+
+    // ===== Generate HTML table =====
+    // Track cells covered by rowspan from above
+    const covered = new Set<string>();
+    const spacerCols = new Set([4, 8]); // D, H — no border ever
+    const fullyEmptyRows = new Set([4, 46, 52]); // no border anywhere
+    const gapRows = new Set([10, 16, 22, 28, 34, 40]); // gap between summary sections — I/K no border
+    const sigRows = new Set([53, 54, 55, 56, 57]); // signature area — no border
+
+    let tableHtml = '';
+    for (let row = 1; row <= 57; row++) {
+      tableHtml += '<tr>';
+      for (let col = 1; col <= 11; col++) {
+        const key = `${row},${col}`;
+        if (covered.has(key)) continue; // covered by rowspan — skip
+
+        const spec = cells.get(key);
+        // Determine border
+        let hasBorder = true;
+        if (spacerCols.has(col)) hasBorder = false;
+        if (fullyEmptyRows.has(row)) hasBorder = false;
+        if (sigRows.has(row)) hasBorder = false;
+        if (gapRows.has(row) && col >= 9) hasBorder = false; // I, J, K gap
+        if (spec?.border === false) hasBorder = false;
+
+        const rs = spec?.rowspan || 1;
+        const cs = spec?.colspan || 1;
+        // Mark covered cells
+        for (let r2 = row; r2 < row + rs; r2++) {
+          for (let c2 = col; c2 < col + cs; c2++) {
+            if (r2 > row || c2 > col) covered.add(`${r2},${c2}`);
+          }
+        }
+
+        const attrs: string[] = [];
+        if (rs > 1) attrs.push(`rowspan="${rs}"`);
+        if (cs > 1) attrs.push(`colspan="${cs}"`);
+        const cls: string[] = [];
+        if (spec?.bold) cls.push('b');
+        if (!hasBorder) cls.push('nb');
+        if (spec?.align === 'left') cls.push('l');
+        const clsStr = cls.length ? ` class="${cls.join(' ')}"` : '';
+        const attrStr = attrs.length ? ' ' + attrs.join(' ') : '';
+        const content = spec?.content ?? '';
+        tableHtml += `<td${attrStr}${clsStr}>${content}</td>`;
+      }
+      tableHtml += '</tr>\n';
+    }
+
+    const printWindow = window.open('', '_blank', 'width=1000,height=800');
+    if (!printWindow) {
+      setSaveMsg('Popup diblokir browser. Izinkan popup untuk mencetak.');
+      return;
+    }
+    printWindow.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Laporan Bulanan ${b} ${data.tahun}</title>
+<style>
+  @page { size: legal; margin: 10mm 8mm; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    font-family: 'Calibri', 'Arial', 'Helvetica', sans-serif;
+    font-size: 8pt;
+    color: #000;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  colgroup col:nth-child(1)  { width: 12.6%; }
+  colgroup col:nth-child(2)  { width: 6.9%; }
+  colgroup col:nth-child(3)  { width: 6.9%; }
+  colgroup col:nth-child(4)  { width: 2.6%; }
+  colgroup col:nth-child(5)  { width: 12.6%; }
+  colgroup col:nth-child(6)  { width: 6.9%; }
+  colgroup col:nth-child(7)  { width: 6.9%; }
+  colgroup col:nth-child(8)  { width: 3.0%; }
+  colgroup col:nth-child(9)  { width: 14.8%; }
+  colgroup col:nth-child(10) { width: 15.0%; }
+  colgroup col:nth-child(11) { width: 11.8%; }
+  td {
+    border: 1px solid #000;
+    padding: 1px 2px;
+    text-align: center;
+    vertical-align: middle;
+    height: 17px;
+    line-height: 15px;
+    overflow: hidden;
+  }
+  td.nb { border: none; }
+  td.b  { font-weight: bold; }
+  td.l  { text-align: left; vertical-align: top; }
+  @media print {
+    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<table>
+<colgroup>
+<col /><col /><col /><col /><col /><col /><col /><col /><col /><col /><col />
+</colgroup>
+<tbody>
+${tableHtml}
+</tbody>
+</table>
+<script>
+  window.onload = function() { window.print(); }
+</script>
+</body>
+</html>`);
+    printWindow.document.close();
   };
 
 
@@ -600,9 +713,9 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
                     Unduh Excel
                   </Button>
                 )}
-                <Button variant="outline" onClick={cetakLaporan} disabled={cetakLoading} className="border-emerald-400 text-emerald-700 hover:bg-emerald-50">
-                  {cetakLoading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Printer className="h-4 w-4 mr-1" />}
-                  {cetakLoading ? 'Menyiapkan...' : 'Cetak'}
+                <Button variant="outline" onClick={cetakLaporan} className="border-emerald-400 text-emerald-700 hover:bg-emerald-50">
+                  <Printer className="h-4 w-4 mr-1" />
+                  Cetak
                 </Button>
               </>
             )}
