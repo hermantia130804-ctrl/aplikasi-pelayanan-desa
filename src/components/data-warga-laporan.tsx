@@ -323,10 +323,14 @@ export default function TabLaporan({ isAdmin = true, isActive = false, wilayah =
       setCell(row, 7, { content: String(a.p ?? 0) });
     }
     // Right JUMLAH (row 44-45 merged)
+    // Rumus Excel: F44=SUM(B7:B45,F7:F43), G44=SUM(C7:C45,G7:G43)
+    // Total = tabel kiri (usia 0-38) + tabel kanan (usia 39-75+)
     const rightJumlah = data.rightAges.find(r => r.label === 'JUMLAH');
+    const totalUsiaL = data.totalLeftL + (rightJumlah?.l ?? 0);
+    const totalUsiaP = data.totalLeftP + (rightJumlah?.p ?? 0);
     setCell(44, 5, { content: 'JUMLAH', rowspan: 2, bold: true });
-    setCell(44, 6, { content: String(rightJumlah?.l ?? 0), rowspan: 2, bold: true });
-    setCell(44, 7, { content: String(rightJumlah?.p ?? 0), rowspan: 2, bold: true });
+    setCell(44, 6, { content: String(totalUsiaL), rowspan: 2, bold: true });
+    setCell(44, 7, { content: String(totalUsiaP), rowspan: 2, bold: true });
 
     // ===== 8 Summary sections — start rows: 5, 11, 17, 23, 29, 35, 41, 47 =====
     // Pattern per section (start row r):
