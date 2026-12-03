@@ -22,9 +22,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Plus, Pencil, Trash2, FileText, Search, Printer, Eye, ImageDown } from 'lucide-react';
+import { Plus, Pencil, Trash2, FileText, Search, Printer, Eye, ImageDown, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { suratPengantarRTAction } from '@/lib/server/actions/surat-pengantar-rt';
+import { kkWargaRTAction } from '@/lib/server/actions/kk-warga-rt';
 
 // Adapter: endpoint asli (/api/surat-pengantar) -> server action (pola modul lain)
 const apiFetch = async (path: string, init?: RequestInit): Promise<Response> => {
@@ -41,6 +42,22 @@ const apiFetch = async (path: string, init?: RequestInit): Promise<Response> => 
     if (method === "POST") { const r = await suratPengantarRTAction("create", body); return mk(r.status ?? 500, r); }
     if (method === "PUT") { const r = await suratPengantarRTAction("update", body); return mk(r.status ?? 500, r); }
     if (method === "DELETE") { const r = await suratPengantarRTAction("delete", { id: parseInt(u.searchParams.get("id") || "0") }); return mk(r.status ?? 500, r); }
+  }
+
+  if (path.startsWith("/api/kk-warga/search")) {
+    const wilRaw = u.searchParams.get("wil") ?? "";
+    const [fRt, fRw] = wilRaw && wilRaw !== "SEMUA" ? wilRaw.split("|") : [undefined, undefined];
+    const q = u.searchParams.get("q") || undefined;
+    const r = await kkWargaRTAction("search", { q, filterRt: fRt || undefined, filterRw: fRw || undefined });
+    return mk(r.status ?? 500, "data" in r ? r.data : { error: r.error });
+  }
+
+  if (path.startsWith("/api/kk-warga/load")) {
+    const wilRaw = u.searchParams.get("wil") ?? "";
+    const [fRt, fRw] = wilRaw && wilRaw !== "SEMUA" ? wilRaw.split("|") : [undefined, undefined];
+    const noKk = u.searchParams.get("noKk") || undefined;
+    const r = await kkWargaRTAction("loadKK", { noKk, filterRt: fRt || undefined, filterRw: fRw || undefined });
+    return mk(r.status ?? 500, "data" in r ? r.data : { error: r.error });
   }
 
   return mk(404, { error: "Endpoint tidak dikenal" });
@@ -81,6 +98,17 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
   const [previewSurat, setPreviewSurat] = useState<SuratPengantar | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
 
+  // ===== Sub-tab: "KK Warga" | "Surat Pengantar" =====
+  const [subTab, setSubTab] = useState<'kk' | 'surat'>('surat');
+
+  // ===== KK Warga state =====
+  const [kkSearch, setKkSearch] = useState('');
+  const [kkList, setKkList] = useState<Array<{ noKk: string; namaKK: string; alamat: string; noRt: string; noRw: string; jumlahAnggota: number }>>([]);
+  const [kkLoading, setKkLoading] = useState(false);
+  const [kkSelected, setKkSelected] = useState<{ noKk: string; namaKK: string; alamat: string; noRt: string; noRw: string; members: Array<Record<string, string>> } | null>(null);
+  const [kkLoadLoading, setKkLoadLoading] = useState(false);
+  const [kkError, setKkError] = useState('');
+
   // Form state
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -110,6 +138,56 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
       setLoading(false);
     }
   }, [wilQ]);
+
+  // ===== KK Warga: search & load =====
+  const searchKK = useCallback(async (q?: string) => {
+    setKkLoading(true);
+    setKkError('');
+    try {
+      const qParam = q ? `&q=${encodeURIComponent(q)}` : '';
+      const res = await apiFetch(`/api/kk-warga/search?${wilQ.replace('?', '')}${qParam}`);
+      if (res.ok) {
+        const data = await res.json();
+        setKkList(data);
+      } else {
+        setKkList([]);
+      }
+    } catch (error) {
+      console.error(error);
+      setKkError('Gagal mencari data KK');
+    } finally {
+      setKkLoading(false);
+    }
+  }, [wilQ]);
+
+  const loadKK = async (noKk: string) => {
+    setKkLoadLoading(true);
+    setKkError('');
+    try {
+      const res = await apiFetch(`/api/kk-warga/load?${wilQ.replace('?', '')}&noKk=${encodeURIComponent(noKk)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setKkSelected(data);
+      } else {
+        const err = await res.json();
+        setKkError(err.error || 'Data KK tidak ditemukan');
+        setKkSelected(null);
+      }
+    } catch (error) {
+      console.error(error);
+      setKkError('Gagal memuat data KK');
+      setKkSelected(null);
+    } finally {
+      setKkLoadLoading(false);
+    }
+  };
+
+  // Load KK list when sub-tab switched to KK
+  useEffect(() => {
+    if (subTab === 'kk' && kkList.length === 0 && !kkLoading) {
+      searchKK();
+    }
+  }, [subTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     fetchData();
@@ -521,6 +599,347 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
     );
   });
 
+  // ===== KK Warga: format helpers & render table & print =====
+  const formatEnum = (val: string): string => {
+    if (!val) return '-';
+    return val.replace(/_/g, ' ');
+  };
+  const formatGolDarah = (val: string): string => {
+    if (!val || val === 'TIDAK_TAHU') return 'TIDAK TAHU';
+    return val.replace(/_/g, '').replace('PLUS', '+').replace('MIN', '-');
+  };
+  const formatTanggalLahir = (iso: string): string => {
+    const d = new Date(iso);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+  };
+
+  const renderKKTable = (kk: { noKk: string; namaKK: string; alamat: string; noRt: string; noRw: string; members: Array<Record<string, string>> }) => {
+    const members = kk.members || [];
+    // Pad to 10 rows with "-" placeholder
+    const rows = [...members, ...Array(Math.max(0, 10 - members.length)).fill(null)].slice(0, 10);
+
+    const cellClass = 'border border-gray-500 px-1 py-0.5 text-center text-[9px]';
+    const headerClass = 'border border-gray-500 px-1 py-0.5 text-center text-[8px] font-bold bg-gray-100';
+
+    return (
+      <div className="border border-gray-500 p-2 bg-white overflow-x-auto">
+        {/* Header KK */}
+        <div className="flex items-center justify-between mb-2 pb-2 border-b border-gray-500">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 border border-gray-400 flex items-center justify-center text-[8px] text-gray-500 text-center">
+              GARUDA<br/>PANCASILA
+            </div>
+            <div>
+              <div className="text-[14px] font-bold">REPUBLIK INDONESIA</div>
+              <div className="text-[18px] font-bold tracking-wide">KARTU KELUARGA</div>
+              <div className="text-[12px] font-mono">No. {kk.noKk}</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Info block */}
+        <div className="grid grid-cols-2 gap-4 mb-2 text-[10px]">
+          <div className="space-y-0.5">
+            <div><span className="font-semibold">Nama Kepala Keluarga</span> : {kk.namaKK}</div>
+            <div><span className="font-semibold">Alamat</span> : {kk.alamat}</div>
+            <div><span className="font-semibold">RT/RW</span> : {kk.noRt} / {kk.noRw}</div>
+            <div><span className="font-semibold">Kode Pos</span> : 16630</div>
+          </div>
+          <div className="space-y-0.5">
+            <div><span className="font-semibold">Desa/Kelurahan</span> : {rtInfo?.kelurahan || 'SUKAMAJU'}</div>
+            <div><span className="font-semibold">Kecamatan</span> : {rtInfo?.kecamatan || 'CIBUNGBULANG'}</div>
+            <div><span className="font-semibold">Kabupaten/Kota</span> : {rtInfo?.kabupaten || 'BOGOR'}</div>
+            <div><span className="font-semibold">Provinsi</span> : {rtInfo?.provinsi || 'JAWA BARAT'}</div>
+          </div>
+        </div>
+
+        {/* Table A: columns 1-9 */}
+        <table className="w-full border-collapse mb-1">
+          <thead>
+            <tr>
+              <th className={headerClass} style={{ width: '3%' }}>No.</th>
+              <th className={headerClass} style={{ width: '15%' }}>Nama Lengkap</th>
+              <th className={headerClass} style={{ width: '12%' }}>NIK</th>
+              <th className={headerClass} style={{ width: '8%' }}>Jenis Kelamin</th>
+              <th className={headerClass} style={{ width: '10%' }}>Tempat Lahir</th>
+              <th className={headerClass} style={{ width: '10%' }}>Tanggal Lahir</th>
+              <th className={headerClass} style={{ width: '8%' }}>Agama</th>
+              <th className={headerClass} style={{ width: '10%' }}>Pendidikan</th>
+              <th className={headerClass} style={{ width: '12%' }}>Jenis Pekerjaan</th>
+              <th className={headerClass} style={{ width: '7%' }}>Gol. Darah</th>
+            </tr>
+            <tr>
+              <th className={headerClass}>(1)</th>
+              <th className={headerClass} colSpan={2}>(2)</th>
+              <th className={headerClass}>(3)</th>
+              <th className={headerClass}>(4)</th>
+              <th className={headerClass}>(5)</th>
+              <th className={headerClass}>(6)</th>
+              <th className={headerClass}>(7)</th>
+              <th className={headerClass}>(8)</th>
+              <th className={headerClass}>(9)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((m, i) => (
+              <tr key={i}>
+                <td className={cellClass}>{i + 1}</td>
+                <td className={cellClass}>{m ? m.namaLengkap : '-'}</td>
+                <td className={cellClass}>{m ? m.nik : '-'}</td>
+                <td className={cellClass}>{m ? m.jenisKelamin : '-'}</td>
+                <td className={cellClass}>{m ? m.tempatLahir : '-'}</td>
+                <td className={cellClass}>{m ? formatTanggalLahir(m.tanggalLahir) : '-'}</td>
+                <td className={cellClass}>{m ? formatEnum(m.agama) : '-'}</td>
+                <td className={cellClass}>{m ? m.pendidikan : '-'}</td>
+                <td className={cellClass}>{m ? m.pekerjaan : '-'}</td>
+                <td className={cellClass}>{m ? formatGolDarah(m.golonganDarah) : '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Table B: columns 10-17 */}
+        <table className="w-full border-collapse">
+          <thead>
+            <tr>
+              <th className={headerClass} style={{ width: '3%' }}>No.</th>
+              <th className={headerClass} style={{ width: '10%' }}>Status Perkawinan</th>
+              <th className={headerClass} style={{ width: '10%' }}>Tanggal Perkawinan</th>
+              <th className={headerClass} style={{ width: '12%' }}>Status Hub. Dlm Keluarga</th>
+              <th className={headerClass} style={{ width: '8%' }}>Kewarganegaraan</th>
+              <th className={headerClass} style={{ width: '10%' }}>No. Paspor</th>
+              <th className={headerClass} style={{ width: '10%' }}>No. KITAP</th>
+              <th className={headerClass} style={{ width: '18%' }}>Nama Ayah</th>
+              <th className={headerClass} style={{ width: '18%' }}>Nama Ibu</th>
+            </tr>
+            <tr>
+              <th className={headerClass}></th>
+              <th className={headerClass}>(10)</th>
+              <th className={headerClass}>(11)</th>
+              <th className={headerClass}>(12)</th>
+              <th className={headerClass}>(13)</th>
+              <th className={headerClass}>(14)</th>
+              <th className={headerClass}>(15)</th>
+              <th className={headerClass}>(16)</th>
+              <th className={headerClass}>(17)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((m, i) => (
+              <tr key={i}>
+                <td className={cellClass}>{i + 1}</td>
+                <td className={cellClass}>{m ? formatEnum(m.statusPerkawinan) : '-'}</td>
+                <td className={cellClass}>{m ? '-' : '-'}</td>
+                <td className={cellClass}>{m ? formatEnum(m.statusKeluarga) : '-'}</td>
+                <td className={cellClass}>{m ? m.kewarganegaraan : '-'}</td>
+                <td className={cellClass}>{m ? '-' : '-'}</td>
+                <td className={cellClass}>{m ? '-' : '-'}</td>
+                <td className={cellClass}>{m ? m.namaAyah : '-'}</td>
+                <td className={cellClass}>{m ? m.namaIbu : '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
+  const cetakKK = (kk: { noKk: string; namaKK: string; alamat: string; noRt: string; noRw: string; members: Array<Record<string, string>> }, rtInfo: TabDokumenRTProps['rtInfo']) => {
+    const members = kk.members || [];
+    const rows = [...members, ...Array(Math.max(0, 10 - members.length)).fill(null)].slice(0, 10);
+    const today = new Date();
+    const tglCetak = `${String(today.getDate()).padStart(2, '0')}-${String(today.getMonth() + 1).padStart(2, '0')}-${today.getFullYear()}`;
+
+    const fmtEnum = (val: string) => val ? val.replace(/_/g, ' ') : '-';
+    const fmtGolDarah = (val: string) => {
+      if (!val || val === 'TIDAK_TAHU') return 'TIDAK TAHU';
+      return val.replace(/_/g, '').replace('PLUS', '+').replace('MIN', '-');
+    };
+    const fmtTglLahir = (iso: string) => {
+      const d = new Date(iso);
+      return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+    };
+
+    // Build table rows HTML for Table A (columns 1-9)
+    let tableARows = '';
+    for (let i = 0; i < 10; i++) {
+      const m = rows[i];
+      tableARows += `<tr>
+        <td class="center">${i + 1}</td>
+        <td>${m ? m.namaLengkap : '-'}</td>
+        <td>${m ? m.nik : '-'}</td>
+        <td>${m ? m.jenisKelamin : '-'}</td>
+        <td>${m ? m.tempatLahir : '-'}</td>
+        <td>${m ? fmtTglLahir(m.tanggalLahir) : '-'}</td>
+        <td>${m ? fmtEnum(m.agama) : '-'}</td>
+        <td>${m ? m.pendidikan : '-'}</td>
+        <td>${m ? m.pekerjaan : '-'}</td>
+        <td>${m ? fmtGolDarah(m.golonganDarah) : '-'}</td>
+      </tr>`;
+    }
+
+    // Build table rows HTML for Table B (columns 10-17)
+    let tableBRows = '';
+    for (let i = 0; i < 10; i++) {
+      const m = rows[i];
+      tableBRows += `<tr>
+        <td class="center">${i + 1}</td>
+        <td>${m ? fmtEnum(m.statusPerkawinan) : '-'}</td>
+        <td>-</td>
+        <td>${m ? fmtEnum(m.statusKeluarga) : '-'}</td>
+        <td>${m ? m.kewarganegaraan : '-'}</td>
+        <td>-</td>
+        <td>-</td>
+        <td>${m ? m.namaAyah : '-'}</td>
+        <td>${m ? m.namaIbu : '-'}</td>
+      </tr>`;
+    }
+
+    const html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Kartu Keluarga - ${kk.noKk}</title>
+<style>
+  @page { size: A4 landscape; margin: 8mm; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { font-family: 'Calibri', 'Arial', sans-serif; font-size: 8pt; color: #000; }
+  .page { width: 100%; }
+  .header { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #000; }
+  .garuda { width: 50px; height: 55px; border: 1px solid #999; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 6pt; color: #666; flex-shrink: 0; }
+  .header-text .ri { font-size: 11pt; font-weight: bold; }
+  .header-text .kk-title { font-size: 14pt; font-weight: bold; letter-spacing: 1px; }
+  .header-text .no-kk { font-size: 10pt; font-family: 'Courier New', monospace; }
+  .info-block { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; margin-bottom: 6px; font-size: 8pt; }
+  .info-block .label { font-weight: bold; display: inline-block; min-width: 130px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 3px; }
+  th, td { border: 1px solid #000; padding: 1px 2px; font-size: 7.5pt; }
+  th { background-color: #f0f0f0; font-weight: bold; text-align: center; }
+  td.center { text-align: center; }
+  th.num { font-size: 6pt; font-weight: normal; }
+  .footer { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 8px; font-size: 8pt; }
+  .footer-center { text-align: center; }
+  .footer-center .name { font-weight: bold; text-decoration: underline; margin-top: 30px; }
+  .footer-right { text-align: center; }
+  .footer-right .name { font-weight: bold; text-decoration: underline; margin-top: 30px; }
+  .bottom-strip { margin-top: 6px; padding: 2px 4px; font-size: 6.5pt; text-align: center; border: 1px solid #000; }
+  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <div class="garuda">GARUDA<br>PANCASILA</div>
+    <div class="header-text">
+      <div class="ri">REPUBLIK INDONESIA</div>
+      <div class="kk-title">KARTU KELUARGA</div>
+      <div class="no-kk">No. ${kk.noKk}</div>
+    </div>
+  </div>
+
+  <div class="info-block">
+    <div><span class="label">Nama Kepala Keluarga</span>: ${kk.namaKK}</div>
+    <div><span class="label">Desa/Kelurahan</span>: ${rtInfo?.kelurahan || 'SUKAMAJU'}</div>
+    <div><span class="label">Alamat</span>: ${kk.alamat}</div>
+    <div><span class="label">Kecamatan</span>: ${rtInfo?.kecamatan || 'CIBUNGBULANG'}</div>
+    <div><span class="label">RT/RW</span>: ${kk.noRt} / ${kk.noRw}</div>
+    <div><span class="label">Kabupaten/Kota</span>: ${rtInfo?.kabupaten || 'BOGOR'}</div>
+    <div><span class="label">Kode Pos</span>: 16630</div>
+    <div><span class="label">Provinsi</span>: ${rtInfo?.provinsi || 'JAWA BARAT'}</div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:3%">No.</th>
+        <th style="width:14%">Nama Lengkap</th>
+        <th style="width:12%">NIK</th>
+        <th style="width:8%">Jenis Kelamin</th>
+        <th style="width:10%">Tempat Lahir</th>
+        <th style="width:9%">Tanggal Lahir</th>
+        <th style="width:7%">Agama</th>
+        <th style="width:10%">Pendidikan</th>
+        <th style="width:12%">Jenis Pekerjaan</th>
+        <th style="width:7%">Gol. Darah</th>
+      </tr>
+      <tr>
+        <th class="num">(1)</th>
+        <th class="num" colspan="2">(2)</th>
+        <th class="num">(3)</th>
+        <th class="num">(4)</th>
+        <th class="num">(5)</th>
+        <th class="num">(6)</th>
+        <th class="num">(7)</th>
+        <th class="num">(8)</th>
+        <th class="num">(9)</th>
+      </tr>
+    </thead>
+    <tbody>${tableARows}</tbody>
+  </table>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:3%">No.</th>
+        <th style="width:10%">Status Perkawinan</th>
+        <th style="width:10%">Tanggal Perkawinan</th>
+        <th style="width:12%">Status Hub. Dlm Keluarga</th>
+        <th style="width:8%">Kewarganegaraan</th>
+        <th style="width:10%">No. Paspor</th>
+        <th style="width:10%">No. KITAP</th>
+        <th style="width:18%">Nama Ayah</th>
+        <th style="width:18%">Nama Ibu</th>
+      </tr>
+      <tr>
+        <th></th>
+        <th class="num">(10)</th>
+        <th class="num">(11)</th>
+        <th class="num">(12)</th>
+        <th class="num">(13)</th>
+        <th class="num">(14)</th>
+        <th class="num">(15)</th>
+        <th class="num">(16)</th>
+        <th class="num">(17)</th>
+      </tr>
+    </thead>
+    <tbody>${tableBRows}</tbody>
+  </table>
+
+  <div class="footer">
+    <div>
+      Dikeluarkan Tanggal: <strong>${tglCetak}</strong>
+    </div>
+    <div class="footer-center">
+      <div>Kepala Keluarga</div>
+      <div class="name">${kk.namaKK}</div>
+      <div style="font-size:6pt;margin-top:2px">Tanda Tangan/Cap Jempol</div>
+    </div>
+    <div class="footer-right">
+      <div>KEPALA UPT KEPENDUDUKAN DAN<br>PENCATATAN SIPIL WILAYAH III KAB.BOGOR</div>
+      <div class="name">${rtInfo?.ketuaRT || '.............................'}</div>
+    </div>
+  </div>
+
+  <div class="bottom-strip">
+    Dokumen ini dicetak dari aplikasi pelayanan desa Sukamaju pada ${tglCetak}
+  </div>
+</div>
+<script>window.onload = function() { window.print(); }</script>
+</body>
+</html>`;
+
+    const printWindow = window.open('', '_blank', 'width=1200,height=800');
+    if (!printWindow) {
+      toast.error('Popup diblokir browser. Izinkan popup untuk mencetak.');
+      return;
+    }
+    printWindow.document.write(html);
+    printWindow.document.close();
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
@@ -531,6 +950,112 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
 
   return (
     <div className="space-y-4">
+      {/* Sub-tab navigation: KK Warga (kiri) | Surat Pengantar (kanan) */}
+      <div className="flex gap-1 border-b border-gray-200 pb-px">
+        <button
+          onClick={() => setSubTab('kk')}
+          className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-t-md transition-colors ${
+            subTab === 'kk'
+              ? 'bg-emerald-600 text-white'
+              : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+          }`}
+        >
+          <Users className="h-4 w-4" />
+          KK Warga
+        </button>
+        <button
+          onClick={() => setSubTab('surat')}
+          className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-t-md transition-colors ${
+            subTab === 'surat'
+              ? 'bg-emerald-600 text-white'
+              : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+          }`}
+        >
+          <FileText className="h-4 w-4" />
+          Surat Pengantar
+        </button>
+      </div>
+
+      {/* ===== KK WARGA VIEW ===== */}
+      {subTab === 'kk' && (
+        <div className="space-y-3">
+          {/* KK Search */}
+          <div className="flex gap-2 items-end">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Input
+                className="pl-9 text-sm"
+                placeholder="Cari nomor KK atau nama kepala keluarga..."
+                value={kkSearch}
+                onChange={e => setKkSearch(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') searchKK(kkSearch); }}
+              />
+            </div>
+            <Button size="sm" onClick={() => searchKK(kkSearch)} disabled={kkLoading} className="bg-emerald-600 hover:bg-emerald-700">
+              {kkLoading ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" /> : 'Cari'}
+            </Button>
+          </div>
+
+          {kkError && <div className="text-xs text-red-500">{kkError}</div>}
+
+          {/* KK List */}
+          {!kkSelected && (
+            <div className="max-h-[calc(100vh-280px)] overflow-y-auto space-y-1.5">
+              {kkList.length === 0 && !kkLoading && (
+                <div className="text-center py-8 text-muted-foreground text-sm">
+                  {kkSearch ? 'Tidak ditemukan KK yang cocok' : 'Belum ada data KK. Klik "Cari" untuk memuat semua KK.'}
+                </div>
+              )}
+              {kkList.map(kk => (
+                <Card key={kk.noKk} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => loadKK(kk.noKk)}>
+                  <CardContent className="p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <Badge variant="secondary" className="text-[10px] px-2 py-0 bg-emerald-50 text-emerald-700 border-emerald-200">
+                            {kk.noKk}
+                          </Badge>
+                          <Badge variant="outline" className="text-[10px] px-2 py-0">
+                            {kk.jumlahAnggota} anggota
+                          </Badge>
+                        </div>
+                        <p className="text-sm font-medium truncate">{kk.namaKK || '(tanpa kepala keluarga)'}</p>
+                        <p className="text-[10px] text-muted-foreground truncate">
+                          {kk.alamat} · RT {kk.noRt} / RW {kk.noRw}
+                        </p>
+                      </div>
+                      <Button size="sm" variant="ghost" className="shrink-0 text-emerald-600" disabled={kkLoadLoading}>
+                        <Eye className="h-3.5 w-3.5 mr-1" /> Lihat KK
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {/* KK Detail View */}
+          {kkSelected && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setKkSelected(null)}>
+                    ← Kembali ke daftar KK
+                  </Button>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => cetakKK(kkSelected, rtInfo)} className="border-emerald-400 text-emerald-700 hover:bg-emerald-50">
+                  <Printer className="h-4 w-4 mr-1" /> Cetak KK
+                </Button>
+              </div>
+              {renderKKTable(kkSelected)}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ===== SURAT PENGANTAR VIEW (existing) ===== */}
+      {subTab === 'surat' && (
+        <>
       {/* Header */}
       <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center justify-between">
         <div className="flex items-center gap-2">
@@ -863,6 +1388,8 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
           </div>
         </DialogContent>
       </Dialog>
+        </>
+      )}
     </div>
   );
 }
