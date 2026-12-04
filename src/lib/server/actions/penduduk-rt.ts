@@ -5,7 +5,7 @@ import { ApiError } from "next/dist/server/api-utils";
 import status from "http-status";
 import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "../services/session";
-import { toUpperCase, validateNIK, validateNoKK, autoKtpStatus } from "../utils/kependudukan";
+import { toUpperCase, validateNIK, validateNoKK, autoKtpStatus, autoPromoteKepalaKeluarga, urutkanAnggotaKK } from "../utils/kependudukan";
 import * as XLSX from "xlsx";
 
 type Detail = { nomor?: string; nama?: string; alasan?: string; pengaju?: string };
@@ -55,7 +55,9 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
         ];
       }
       const data = await prisma.dataWarga.findMany({ where, orderBy: [{ noKk: "asc" }, { createdAt: "asc" }] });
-      return { status: 200, data };
+      // Urutkan per grup KK: KEPALA KELUARGA urutan 1, ISTRI urutan 2, ANAK urutan 3, dst
+      const dataSorted = urutkanAnggotaKK(data);
+      return { status: 200, data: dataSorted };
     }
 
     // ===== LIST OPSI WILAYAH (untuk dropdown filter ADMIN/PETUGAS) =====
@@ -107,6 +109,7 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
           pendidikan: toUpperCase(String(d.pendidikan ?? "")),
           pekerjaan: toUpperCase(String(d.pekerjaan ?? "")),
           statusPerkawinan: toUpperCase(String(d.statusPerkawinan ?? "")),
+          tanggalPerkawinan: d.tanggalPerkawinan ? new Date(String(d.tanggalPerkawinan)) : null,
           namaAyah: toUpperCase(String(d.namaAyah ?? "-")),
           namaIbu: toUpperCase(String(d.namaIbu ?? "-")),
           namaPanggilan: d.namaPanggilan ? toUpperCase(String(d.namaPanggilan)) : null,
@@ -159,6 +162,7 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
         if (autoStatus === "PUNYA") u.punyaKtp = "PUNYA";
       }
       str("agama"); str("pendidikan"); str("pekerjaan"); str("statusPerkawinan");
+      if (d.tanggalPerkawinan !== undefined) u.tanggalPerkawinan = d.tanggalPerkawinan ? new Date(String(d.tanggalPerkawinan)) : null;
       if (d.namaPanggilan !== undefined) u.namaPanggilan = d.namaPanggilan ? toUpperCase(String(d.namaPanggilan)) : null;
       if (d.noHp !== undefined) u.noHp = (d.noHp as string) || null;
       // punyaKtp: jika user set manual DAN umur >= 19, override ke PUNYA
@@ -190,7 +194,23 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
       if (!existing) throw new ApiError(status.NOT_FOUND, "Data tidak ditemukan.");
       const bolehKelola = isStaff || existing.userId === session.user.userId || (!!me?.noRt && !!me?.noRw && existing.noRt === me.noRt && existing.noRw === me.noRw);
       if (!bolehKelola) throw new ApiError(status.FORBIDDEN, "Akses ditolak.");
+
+      // Simpan info untuk auto-promote KK jika yang dihapus adalah kepala keluarga
+      const isKK = (existing.statusKeluarga || "").toUpperCase() === "KEPALA KELUARGA";
+      const noKkForPromote = isKK ? existing.noKk : null;
+
       await prisma.dataWarga.delete({ where: { dataWargaId: id } });
+
+      // Auto-promote: jika KK dihapus, istri/anak otomatis jadi KK
+      if (noKkForPromote) {
+        try {
+          const promotedNik = await autoPromoteKepalaKeluarga(prisma as unknown as Parameters<typeof autoPromoteKepalaKeluarga>[0], noKkForPromote);
+          if (promotedNik) {
+            console.log(`Auto-promote KK (delete menu): ${promotedNik} menjadi KEPALA KELUARGA untuk KK ${noKkForPromote}`);
+          }
+        } catch (e) { console.error("Auto-promote KK (delete menu) gagal:", e); }
+      }
+
       revalidatePath("/data-warga");
       // Revalidate beranda (dashboard + public) supaya statistik langsung update tanpa manual refresh
       revalidatePath("/dashboard");
@@ -210,8 +230,10 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
         where: { noKk: noKK },
         orderBy: { createdAt: "asc" },
       });
+      // Urutkan tetap by KK status priority (KK urutan 1, ISTRI 2, dst)
+      const tetapSorted = urutkanAnggotaKK(tetap);
       const data = [
-        ...tetap.map(p => ({
+        ...tetapSorted.map(p => ({
           id: p.dataWargaId, sumber: "tetap",
           noKk: p.noKk, nik: p.nik, namaLengkap: p.namaLengkap,
           jenisKelamin: p.jenisKelamin, statusKeluarga: p.statusKeluarga,
@@ -431,3 +453,4 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
     return { status: 500, error: "Terjadi kesalahan pada server" };
   }
 }
+

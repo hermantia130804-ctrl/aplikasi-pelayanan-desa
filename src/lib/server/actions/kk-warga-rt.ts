@@ -32,6 +32,7 @@ interface KKMember {
   pekerjaan: string;
   golonganDarah: string;
   statusPerkawinan: string;
+  tanggalPerkawinan: string;
   statusKeluarga: string;
   kewarganegaraan: string;
   namaAyah: string;
@@ -139,6 +140,7 @@ export async function kkWargaRTAction(operation: string, payload?: unknown) {
           pekerjaan: m.pekerjaan,
           golonganDarah: m.golonganDarah ? String(m.golonganDarah) : "TIDAK_TAHU",
           statusPerkawinan: m.statusPerkawinan ? String(m.statusPerkawinan) : "BELUM_KAWIN",
+          tanggalPerkawinan: m.tanggalPerkawinan ? m.tanggalPerkawinan.toISOString() : "",
           statusKeluarga: m.statusKeluarga,
           kewarganegaraan: m.kewarganegaraan,
           namaAyah: m.namaAyah,

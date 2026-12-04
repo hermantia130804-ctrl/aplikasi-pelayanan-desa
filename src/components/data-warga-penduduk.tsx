@@ -91,7 +91,7 @@ interface Penduduk {
   dataWargaId: string;
   noKk: string; nik: string; namaLengkap: string; jenisKelamin: string; statusKeluarga: string;
   tempatLahir: string; tanggalLahir: string; agama: string; pendidikan: string; pekerjaan: string;
-  statusPerkawinan: string; kewarganegaraan: string; namaAyah: string; namaIbu: string;
+  statusPerkawinan: string; tanggalPerkawinan: string; kewarganegaraan: string; namaAyah: string; namaIbu: string;
   namaPanggilan: string | null; noHp: string | null; punyaKtp: string; bantuan: string[];
   bpjs: string | null; alamat: string; keterangan: string | null;
   fotoKk?: string | null;
@@ -115,6 +115,7 @@ const defaultFormData = {
   pendidikan: '',
   pekerjaan: '',
   statusPerkawinan: '',
+  tanggalPerkawinan: '',
   kewarganegaraan: 'WNI',
   namaAyah: '',
   namaIbu: '',
@@ -450,6 +451,7 @@ export default function TabPenduduk({ isAdmin = true, canEdit, isActive = false,
         pendidikan: String(a.pendidikan ?? ""),
         pekerjaan: String(a.pekerjaan ?? a.jenis_pekerjaan ?? ""),
         statusPerkawinan: String(a.status_perkawinan ?? a.statusPerkawinan ?? ""),
+        tanggalPerkawinan: String(a.tanggal_perkawinan ?? a.tanggalPerkawinan ?? ""),
         kewarganegaraan: String(a.kewarganegaraan ?? "WNI"),
         namaAyah: String(a.nama_ayah ?? a.namaAyah ?? ""),
         namaIbu: String(a.nama_ibu ?? a.namaIbu ?? ""),
@@ -496,6 +498,7 @@ export default function TabPenduduk({ isAdmin = true, canEdit, isActive = false,
         pendidikan: kepala?.pendidikan || '',
         pekerjaan: kepala?.pekerjaan || '',
         statusPerkawinan: kepala?.statusPerkawinan || '',
+        tanggalPerkawinan: kepala?.tanggalPerkawinan || '',
         kewarganegaraan: kepala?.kewarganegaraan || 'WNI',
         namaAyah: kepala?.namaAyah || parsedData.namaAyah || '',
         namaIbu: kepala?.namaIbu || parsedData.namaIbu || '',
@@ -514,7 +517,7 @@ export default function TabPenduduk({ isAdmin = true, canEdit, isActive = false,
         statusKeluarga: a.statusKeluarga || 'ANAK',
         tempatLahir: a.tempatLahir || '', tanggalLahir: a.tanggalLahir || '',
         agama: a.agama || '', pendidikan: a.pendidikan || '',
-        pekerjaan: a.pekerjaan || '', statusPerkawinan: a.statusPerkawinan || '',
+        pekerjaan: a.pekerjaan || '', statusPerkawinan: a.statusPerkawinan || '', tanggalPerkawinan: a.tanggalPerkawinan || '',
         kewarganegaraan: a.kewarganegaraan || 'WNI',
         namaAyah: a.namaAyah || parsedData.namaAyah || '',
         namaIbu: a.namaIbu || parsedData.namaIbu || '',
@@ -629,6 +632,7 @@ export default function TabPenduduk({ isAdmin = true, canEdit, isActive = false,
       pendidikan: p.pendidikan,
       pekerjaan: p.pekerjaan,
       statusPerkawinan: p.statusPerkawinan,
+      tanggalPerkawinan: p.tanggalPerkawinan ? new Date(p.tanggalPerkawinan).toISOString().slice(0, 10) : '',
       kewarganegaraan: p.kewarganegaraan,
       namaAyah: p.namaAyah,
       namaIbu: p.namaIbu,
@@ -1423,6 +1427,15 @@ export default function TabPenduduk({ isAdmin = true, canEdit, isActive = false,
                     </SelectContent>
                   </Select>
                 )}
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Tanggal Perkawinan</Label>
+                <Input
+                  type="date"
+                  className="text-sm"
+                  value={formData.tanggalPerkawinan || ''}
+                  onChange={e => updateField('tanggalPerkawinan', e.target.value)}
+                />
               </div>
             </div>
 

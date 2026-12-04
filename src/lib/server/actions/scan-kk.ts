@@ -48,6 +48,7 @@ JSON SCHEMA (gunakan field name EXACTLY seperti ini):
       "pendidikan": "string",
       "pekerjaan": "string",
       "status_perkawinan": "string",
+      "tanggal_perkawinan": "YYYY-MM-DD atau kosong jika belum menikah",
       "status_hubungan": "KEPALA KELUARGA / ISTRI / ANAK / dll - WAJIB diisi dari kolom Status Hubungan Dalam Keluarga di KK",
       "kewarganegaraan": "WNI atau WNA"
     }
@@ -162,6 +163,7 @@ export async function scanKKAction(imageDataUrl: string) {
         pendidikan: String(a.pendidikan ?? ""),
         pekerjaan: String(a.pekerjaan ?? a.jenis_pekerjaan ?? a.nama_pekerjaan ?? ""),
         statusPerkawinan: String(a.status_perkawinan ?? a.statusPerkawinan ?? ""),
+        tanggalPerkawinan: String(a.tanggal_perkawinan ?? a.tanggalPerkawinan ?? ""),
         statusKeluarga: String(a.status_hubungan_dalam_keluarga ?? a.status_hubungan ?? a.status_keluarga ?? a.status_hubungan_keluarga ?? a.statusKeluarga ?? a.hubungan ?? a.hubungan_keluarga ?? ""),
         kewarganegaraan: String(a.kewarganegaraan ?? "WNI"),
     });
