@@ -620,6 +620,12 @@ export default function TabDokumenRT({ isAdmin = true, isActive = false, rtInfo,
     if (!val || val === 'undefined') return '-';
     return val.replace(/_/g, ' ');
   };
+  const formatTglKK = (iso: string): string => {
+    if (!iso) return '-';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '-';
+    return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+  };
   const formatGolDarahKK = (val: string): string => {
     if (!val || val === 'TIDAK_TAHU' || val === 'undefined') return 'TIDAK TAHU';
     return val.replace(/_/g, '').replace('PLUS', '+').replace('MIN', '-');
@@ -737,7 +743,7 @@ const OCR_FONT_B64 = "d09GMgABAAAAAFz8AA8AAAAAt8QAAFyaAAEAAAAAAAAAAAAAAAAAAAAAAA
                 <tr key={i}>
                   <td className={cellC}>{i + 1}</td>
                   <td className={cellL}>{m ? formatEnumKK(m.statusPerkawinan) : '-'}</td>
-                  <td className={cellL}>-</td>
+                  <td className={cellL}>{m ? formatTglKK(m.tanggalPerkawinan) : '-'}</td>
                   <td className={cellL}>{m ? formatEnumKK(m.statusKeluarga) : '-'}</td>
                   <td className={cellL}>{m ? m.kewarganegaraan : '-'}</td>
                   <td className={cellL}>-</td>
@@ -787,6 +793,12 @@ const OCR_FONT_B64 = "d09GMgABAAAAAFz8AA8AAAAAt8QAAFyaAAEAAAAAAAAAAAAAAAAAAAAAAA
       if (!val || val === 'TIDAK_TAHU' || val === 'undefined') return 'TIDAK TAHU';
       return val.replace(/_/g, '').replace('PLUS', '+').replace('MIN', '-');
     };
+    const fmtTglKawin = (iso: string) => {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '-';
+      return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+    };
     const fmtTglLahir = (iso: string) => {
       const d = new Date(iso);
       return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
@@ -799,7 +811,7 @@ const OCR_FONT_B64 = "d09GMgABAAAAAFz8AA8AAAAAt8QAAFyaAAEAAAAAAAAAAAAAAAAAAAAAAA
     let tableBRows = '';
     for (let i = 0; i < 10; i++) {
       const m = rows[i];
-      tableBRows += `<tr><td class="c">${i + 1}</td><td class="l">${m ? fmtEnum(m.statusPerkawinan) : '-'}</td><td class="l">-</td><td class="l">${m ? fmtEnum(m.statusKeluarga) : '-'}</td><td class="l">${m ? m.kewarganegaraan : '-'}</td><td class="l">-</td><td class="l">-</td><td class="l">${m ? m.namaAyah : '-'}</td><td class="l">${m ? m.namaIbu : '-'}</td></tr>`;
+      tableBRows += `<tr><td class="c">${i + 1}</td><td class="l">${m ? fmtEnum(m.statusPerkawinan) : '-'}</td><td class="l">${m ? fmtTglKawin(m.tanggalPerkawinan) : '-'}</td><td class="l">${m ? fmtEnum(m.statusKeluarga) : '-'}</td><td class="l">${m ? m.kewarganegaraan : '-'}</td><td class="l">-</td><td class="l">-</td><td class="l">${m ? m.namaAyah : '-'}</td><td class="l">${m ? m.namaIbu : '-'}</td></tr>`;
     }
     const html = `<!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><title>KK ${kk.noKk}</title>

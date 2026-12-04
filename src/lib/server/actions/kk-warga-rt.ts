@@ -4,7 +4,6 @@ import { ApiError } from "next/dist/server/api-utils";
 import status from "http-status";
 import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "../services/session";
-import { urutkanAnggotaKK } from "../utils/kependudukan";
 
 const getSession = async () => {
   const s = await findCurrentSessionService();
@@ -72,7 +71,10 @@ export async function kkWargaRTAction(operation: string, payload?: unknown) {
 
     // ===== SEARCH: cari KK unik berdasarkan noKk atau nama kepala keluarga =====
     if (operation === "search") {
-      const allWarga = await prisma.dataWarga.findMany({ where: whereWilayah });
+      const allWarga = await prisma.dataWarga.findMany({
+        where: whereWilayah,
+        select: { noKk: true, namaLengkap: true, alamat: true, noRt: true, noRw: true, statusKeluarga: true },
+      });
       const kkMap = new Map<string, KKSearchResult>();
       for (const w of allWarga) {
         if (!w.noKk) continue;
@@ -97,8 +99,8 @@ export async function kkWargaRTAction(operation: string, payload?: unknown) {
       let results = Array.from(kkMap.values());
       // Sort: namaKK ascending
       results.sort((a, b) => a.namaKK.localeCompare(b.namaKK));
-      // Filter by query
-      const q = p.q?.trim();
+      // Filter by query (batasi panjang query agar tidak query gede tak terkontrol)
+      const q = typeof p.q === "string" ? p.q.trim().slice(0, 100) : "";
       if (q) {
         const ql = q.toLowerCase();
         results = results.filter(r =>
@@ -107,21 +109,29 @@ export async function kkWargaRTAction(operation: string, payload?: unknown) {
           r.alamat.toLowerCase().includes(ql)
         );
       }
-      return { status: 200, data: results };
+      return { status: 200, data: results.slice(0, 500) };
     }
 
     // ===== LOAD KK: load semua anggota keluarga dari noKk tertentu =====
     if (operation === "loadKK") {
-      const noKk = p.noKk;
-      if (!noKk) throw new ApiError(status.BAD_REQUEST, "No KK tidak valid");
-      const rawMembers = await prisma.dataWarga.findMany({
+      const noKk = typeof p.noKk === "string" ? p.noKk.trim() : "";
+      if (!noKk || noKk.length < 6) throw new ApiError(status.BAD_REQUEST, "No KK tidak valid");
+      const members = await prisma.dataWarga.findMany({
         where: { ...whereWilayah, noKk: String(noKk) },
       });
-      if (rawMembers.length === 0) {
+      if (members.length === 0) {
         throw new ApiError(status.NOT_FOUND, "Data KK tidak ditemukan di wilayah Anda");
       }
-      // Urutkan: KEPALA KELUARGA urutan 1, ISTRI urutan 2, ANAK urutan 3, dst
-      const members = urutkanAnggotaKK(rawMembers);
+      // Sort di JS: Kepala Keluarga di baris pertama, sisanya urut tanggalLahir asc.
+      // (orderBy alfabetis statusKeluarga di Prisma tidak menjamin KK di baris 1.)
+      members.sort((a, b) => {
+        const aKK = (a.statusKeluarga || "").toUpperCase() === "KEPALA KELUARGA";
+        const bKK = (b.statusKeluarga || "").toUpperCase() === "KEPALA KELUARGA";
+        if (aKK !== bKK) return aKK ? -1 : 1;
+        const at = a.tanggalLahir?.getTime() || 0;
+        const bt = b.tanggalLahir?.getTime() || 0;
+        return at - bt;
+      });
       const kk = members.find(m => (m.statusKeluarga || "").toUpperCase() === "KEPALA KELUARGA");
       const kkData: KKData = {
         noKk: String(noKk),
@@ -140,7 +150,12 @@ export async function kkWargaRTAction(operation: string, payload?: unknown) {
           pekerjaan: m.pekerjaan,
           golonganDarah: m.golonganDarah ? String(m.golonganDarah) : "TIDAK_TAHU",
           statusPerkawinan: m.statusPerkawinan ? String(m.statusPerkawinan) : "BELUM_KAWIN",
-          tanggalPerkawinan: m.tanggalPerkawinan ? m.tanggalPerkawinan.toISOString() : "",
+          tanggalPerkawinan: (() => {
+            const raw = (m as any).tanggalPerkawinan ?? (m as any).tglPerkawinan ?? (m as any).tglKawin ?? (m as any).tanggalKawin ?? (m as any).tanggalPernikahan ?? null;
+            if (!raw) return "";
+            if (raw instanceof Date) return raw.toISOString();
+            return String(raw);
+          })(),
           statusKeluarga: m.statusKeluarga,
           kewarganegaraan: m.kewarganegaraan,
           namaAyah: m.namaAyah,
@@ -157,4 +172,3 @@ export async function kkWargaRTAction(operation: string, payload?: unknown) {
     return { status: 500, error: "Terjadi kesalahan pada server" };
   }
 }
-
