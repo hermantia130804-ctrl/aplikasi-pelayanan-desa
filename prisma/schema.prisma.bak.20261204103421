@@ -1,0 +1,711 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PETUGAS
+  USER
+  RT
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+}
+
+enum StatusPermohonan {
+  DIAJUKAN
+  DISETUJUI
+  DITOLAK
+}
+
+enum JenisPermohonanKTP {
+  BARU
+  PERUBAHAN
+  PENGGANTIAN
+}
+
+enum JenisKelamin {
+  LAKI_LAKI
+  PEREMPUAN
+}
+
+enum GolonganDarah {
+  A
+  B
+  AB
+  O
+  A_PLUS
+  A_MIN
+  B_PLUS
+  B_MIN
+  AB_PLUS
+  AB_MIN
+  O_PLUS
+  O_MIN
+  TIDAK_TAHU
+}
+
+enum StatusPerkawinan {
+  BELUM_KAWIN
+  KAWIN
+  CERAI_HIDUP
+  CERAI_MATI
+}
+
+enum StatusHubunganKeluarga {
+  KEPALA_KELUARGA
+  SUAMI
+  ISTRI
+  ANAK
+  MENANTU
+  CUCU
+  ORANG_TUA
+  MERTUA
+  FAMILI_LAIN
+  PEMBANTU
+  LAINNYA
+}
+
+enum Agama {
+  ISLAM
+  PROTESTAN
+  KATOLIK
+  HINDU
+  BUDDHA
+  KONGHUCU
+}
+
+enum WargaNegara {
+  WNI
+  WNA
+}
+
+enum JenisPermohonanPindah {
+  SKP
+  SKPLN
+  SKTT
+}
+
+model User {
+  userId     String    @id @default(cuid()) @map("user_id")
+  nik        String    @unique
+  name       String
+  email      String    @unique
+  password   String
+  role       Role      @default(USER)
+  address    String?
+  phone      String?
+  foto       String?  @map("foto")
+  jabatan    String?   @map("jabatan")
+  tugasPetugas String? @map("tugas_petugas")  // JSON array of task names for PETUGAS
+  noRt         String?  @map("no_rt")
+  noRw         String?  @map("no_rw")
+  namaKetua    String?  @map("nama_ketua")
+  alamatRt     String?  @map("alamat_rt")
+  detailBansos String?  @map("detail_bansos")
+  isLivechatAgent Boolean @default(false) @map("is_livechat_agent")
+  status     Status    @default(INACTIVE)
+  verifiedAt DateTime? @map("verified_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  sessions           Session[]
+  forgotPasswords    ForgotPassword[]
+  emailVerifications EmailVerification[]
+  permohonanKTP      PermohonanKTP[]
+  permohonanSKTM     PermohonanSKTM[]
+  permohonanSKL      PermohonanSKL[]
+  permohonanSKK      PermohonanSKK[]
+  permohonanSKU      PermohonanSKU[]
+  permohonanSKD      PermohonanSKD[]
+  permohonanPindah   PermohonanPindah[]
+  permohonanKK      PermohonanKK[]
+  beritaKegiatan  BeritaKegiatan[]
+
+  @@map("users")
+  perbaikanDesil        PerbaikanDesil[]
+  dataWarga            DataWarga[]
+  pendudukSementara      PendudukSementara[]
+  kejadian               Kejadian[]
+  penerimaSembako      PenerimaSembako[]
+  cekBansos             CekBansos[]
+}
+
+model Session {
+  sessionId  String   @id @default(cuid()) @map("session_id")
+  userId     String   @map("user_id")
+  secretHash String   @map("secret_hash")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  expiresAt  DateTime @map("expires_at")
+  user       User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model EmailVerification {
+  emailVerificationId String    @id @default(cuid()) @map("email_verification_id")
+  userId              String    @map("user_id")
+  secretHash          String    @map("secret_hash")
+  consumedAt          DateTime? @map("consumed_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  expiresAt           DateTime  @map("expires_at")
+  user                User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("email_verifications")
+}
+
+model ForgotPassword {
+  forgotPasswordId String    @id @default(cuid()) @map("forgot_password_id")
+  userId           String    @map("user_id")
+  secretHash       String    @map("secret_hash")
+  consumedAt       DateTime? @map("consumed_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  expiresAt        DateTime  @map("expires_at")
+  user             User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("forgot_passwords")
+}
+
+model PermohonanKTP {
+  permohonanKtpId    String             @id @default(cuid()) @map("permohonan_ktp_id")
+  userId             String             @map("user_id")
+  nomorPermohonan    String?            @unique @map("nomor_permohonan")
+  jenisPermohonanKTP JenisPermohonanKTP @default(BARU) @map("jenis_permohonan_ktp_id")
+  statusPermohonan   StatusPermohonan   @default(DIAJUKAN)
+  nama               String
+  nik                String
+  jenisKelamin       JenisKelamin       @default(LAKI_LAKI) @map("jenis_kelamin")
+  golonganDarah      GolonganDarah      @default(TIDAK_TAHU) @map("golongan_darah")
+  statusPerkawinan   StatusPerkawinan   @default(BELUM_KAWIN) @map("status_perkawinan")
+  agama              Agama              @default(ISLAM) @map("agama")
+  tempatLahir        String             @map("tempat_lahir")
+  tanggalLahir       DateTime           @map("tanggal_lahir")
+  alamat             String
+  provinsi           String
+  kabupaten          String
+  kecamatan          String
+  desa               String
+  rt                 String             @map("rt") @db.VarChar(3)
+  rw                 String             @map("rw") @db.VarChar(3)
+  kodePos            String             @map("kode_pos") @db.VarChar(5)
+  catatan            String?
+  dokumenPengantar   String?            @map("dokumen_pengantar")
+  dokumenKK          String?            @map("dokumen_kk")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+  user               User               @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("permohonan_ktp")
+}
+
+model PermohonanSKTM {
+  permohonanSKTMId String           @id @default(cuid()) @map("permohonan_sktm_id")
+  userId           String           @map("user_id")
+  nomorPermohonan  String?          @unique @map("nomor_permohonan")
+  statusPermohonan StatusPermohonan @default(DIAJUKAN) @map("status_permohonan")
+  nik              String
+  nama             String
+  agama            Agama            @map("agama")
+  tempatLahir      String           @map("tempat_lahir")
+  tanggalLahir     DateTime         @map("tanggal_lahir")
+  jenisKelamin     JenisKelamin     @map("jenis_kelamin")
+  alamat           String
+  keterangan       String
+  catatan          String?
+  dokumenKK        String?          @map("dokumen_kk")
+  dokumenKTP       String?          @map("dokumen_ktp")
+  dokumenPengantar String?          @map("dokumen_pengantar")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  user             User             @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("permohonan_sktm")
+}
+
+model PermohonanSKL {
+  permohonanSKLId   String           @id @default(cuid()) @map("permohonan_keterangan_kelahiran_id")
+  userId            String           @map("user_id")
+  nomorPermohonan   String?          @unique @map("nomor_permohonan")
+  statusPermohonan  StatusPermohonan @default(DIAJUKAN) @map("status_permohonan")
+  nama              String           @map("nama")
+  tempatLahir       String           @map("tempat_lahir")
+  tanggalLahir      DateTime         @map("tanggal_lahir")
+  jenisKelamin      JenisKelamin     @map("jenis_kelamin")
+  alamat            String
+  namaAyah          String           @map("nama_ayah")
+  nikAyah           String           @map("nik_ayah")
+  pekerjaanAyah     String           @map("pekerjaan_ayah")
+  tempatLahirAyah   String           @map("tempat_lahir_ayah")
+  tanggalLahirAyah  DateTime         @map("tanggal_lahir_ayah")
+  agamaAyah         Agama            @map("agama_ayah")
+  namaIbu           String           @map("nama_ibu")
+  nikIbu            String           @map("nik_ibu")
+  pekerjaanIbu      String           @map("pekerjaan_ibu")
+  tempatLahirIbu    String           @map("tempat_lahir_ibu")
+  tanggalLahirIbu   DateTime         @map("tanggal_lahir_ibu")
+  agamaIbu          Agama            @map("agama_ibu")
+  catatan           String?
+  dokumenKK         String?          @map("dokumen_kk")
+  dokumenPengantar  String?          @map("dokumen_pengantar")
+  dokumenSuratLahir String?          @map("dokumen_surat_lahir")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+  user              User             @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("permohonan_skl")
+}
+
+model PermohonanSKK {
+  permohonanSKKId  String           @id @default(cuid()) @map("permohonan_skk_id")
+  userId           String           @map("user_id")
+  nomorPermohonan  String?          @unique @map("nomor_permohonan")
+  statusPermohonan StatusPermohonan @default(DIAJUKAN) @map("status_permohonan")
+  nik              String
+  nama             String
+  agama            Agama            @map("agama")
+  umur             Int              @map("umur")
+  alamat           String
+  tanggalMeninggal DateTime?        @map("tanggal_meninggal")
+  tempatMeninggal  String?          @map("tempat_meninggal")
+  catatan          String?
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  user             User             @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("permohonan_skk")
+}
+
+model PermohonanSKU {
+  permohonanSKUId   String           @id @default(cuid()) @map("permohonan_sku_id")
+  userId            String           @map("user_id")
+  nomorPermohonan   String?          @unique @map("nomor_permohonan")
+  statusPermohonan  StatusPermohonan @default(DIAJUKAN) @map("status_permohonan")
+  nik               String
+  nama              String
+  tempatLahir       String           @map("tempat_lahir")
+  tanggalLahir      DateTime         @map("tanggal_lahir")
+  jenisKelamin      JenisKelamin     @map("jenis_kelamin")
+  alamat            String
+  jenisUsaha        String           @map("jenis_usaha")
+  tahunBerdiriUsaha Int              @map("tahun_berdiri_usaha")
+  lokasiUsaha       String           @map("lokasi_usaha")
+  catatan           String?
+  dokumenKK         String?          @map("dokumen_kk")
+  dokumenKTP        String?          @map("dokumen_ktp")
+  dokumenSP         String?          @map("dokumen_sp")
+  dokumenUsaha      String?          @map("dokumen_usaha")
+  expiresAt         DateTime         @map("expires_at")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+  user              User             @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("permohonan_sku")
+}
+
+model PermohonanSKD {
+  permohonanSKDId  String           @id @default(cuid()) @map("permohonan_skd_id")
+  userId           String           @map("user_id")
+  nomorPermohonan  String?          @unique @map("nomor_permohonan")
+  statusPermohonan StatusPermohonan @default(DIAJUKAN) @map("status_permohonan")
+  nik              String
+  nama             String
+  alamatKTP        String           @map("alamat_ktp")
+  alamatDomisili   String           @map("alamat_domisili")
+  agama            Agama
+  tempatLahir      String           @map("tempat_lahir")
+  tanggalLahir     DateTime         @map("tanggal_lahir")
+  jenisKelamin     JenisKelamin     @map("jenis_kelamin")
+  wargaNegara      WargaNegara      @map("warga_negara")
+  catatan          String?
+  dokumenKK        String?          @map("dokumen_kk")
+  dokumenKTP       String?          @map("dokumen_ktp")
+  dokumenSP        String?          @map("dokumen_sp")
+  expiresAt        DateTime         @map("expires_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  user             User             @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("permohonan_skd")
+}
+
+model PermohonanPindah {
+  // DATA PERMOHONAN
+  permohonanPindahId        String                @id @default(cuid()) @map("permohonan_pindah_id")
+  userId                    String                @map("user_id")
+  nomorPermohonan           String?               @unique @map("nomor_permohonan")
+  statusPermohonan          StatusPermohonan      @default(DIAJUKAN) @map("status_permohonan")
+  jenisPermohonanPindah     JenisPermohonanPindah @default(SKP) @map("jenis_permohonan_pindah")
+  // DATA PEMOHON
+  nik                       String
+  nama                      String
+  // DATA ASAL
+  alamatAsal                String                @map("alamat_asal")
+  rtAsal                    String                @map("rt_asal")
+  rwAsal                    String                @map("rw_asal")
+  desaAsal                  String                @map("desa_asal")
+  kecamatanAsal             String                @map("kecamatan_asal")
+  kabupatenAsal             String                @map("kabupaten_asal")
+  provinsiAsal              String                @map("provinsi_asal")
+  // DATA KEPINDAHAN
+  klarifikasiKepindahan     String                @map("klarifikasi_kepindahan")
+  jenisKepindahan           String                @map("jenis_kepindahan")
+  alasanPindah              String                @map("alasan_pindah")
+  anggotaKeluargaYangPindah String                @map("anggota_keluarga_yang_pindah")
+  // DATA TUJUAN JIKA JENIS PERMOHONAN SKP
+  alamatTujuan              String?                @map("alamat_tujuan")
+  rtTujuan                  String?                @map("rt_tujuan")
+  rwTujuan                  String?                @map("rw_tujuan")
+  desaTujuan                String?                @map("desa_tujuan")
+  kecamatanTujuan           String?                @map("kecamatan_tujuan")
+  kabupatenTujuan           String?                @map("kabupaten_tujuan")
+  provinsiTujuan            String?                @map("provinsi_tujuan")
+  // DATA SPONSOR JIKA JENIS PERMOHONAN SKTT
+  namaSponsor               String?               @map("nama_sponsor")
+  tipeSponsor               String?               @map("tipe_sponsor")
+  noKitas                   String?               @map("no_kitas")
+  tanggalKitas              DateTime?             @map("tanggal_kitas")
+  alamatSponsor             String?               @map("alamat_sponsor")
+  // DATA NEGARA JIKA JENIS PERMOHONAN SKTT
+  negaraTujuan              String?               @map("negara_tujuan")
+  alamatNegaraTujuan        String?               @map("alamat_negara_tujuan")
+  penanggungJawab           String?               @map("penanggung_jawab")
+  tanggalRencanaPindah      DateTime?             @map("tanggal_rencana_pindah")
+  catatan                   String?
+
+  // DOKUMEN
+  dokumenKK                 String?               @map("dokumen_kk")
+  dokumenKTP                String?               @map("dokumen_ktp")
+  dokumenSP                 String?               @map("dokumen_sp")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  // DATA ANGGOTA KELUARGA YANG PINDAH
+  permohonanPindahAnggota PermohonanPindahAnggota[]
+
+  @@map("permohonan_pindah")
+}
+
+model PermohonanPindahAnggota {
+  permohonanPindahAnggotaId String   @id @default(cuid()) @map("permohonan_pindah_anggota_id")
+  permohonanPindahId        String   @map("permohonan_pindah_id")
+  nik                       String   @map("nik")
+  nama                      String   @map("nama")
+  shdk                      String   @map("shdk")
+  createdAt                 DateTime @default(now()) @map("created_at")
+  updatedAt                 DateTime @updatedAt @map("updated_at")
+
+  permohonanPindah PermohonanPindah @relation(fields: [permohonanPindahId], references: [permohonanPindahId], onDelete: Cascade)
+
+  @@map("permohonan_pindah_anggota")
+}
+
+enum StatusPermohonanKK {
+  DIAJUKAN
+  DISETUJUI
+  DITOLAK
+}
+
+model PermohonanKK {
+  permohonanKKId      String             @id @default(cuid()) @map("permohonan_kk_id")
+  userId              String             @map("user_id")
+  nomorPermohonan     String?            @unique @map("nomor_permohonan")
+  statusPermohonan    StatusPermohonanKK @default(DIAJUKAN) @map("status_permohonan")
+  nama                String
+  nik                 String
+  noKKLama            String?            @map("no_kk_lama")
+  alasanPermohonan    String             @map("alasan_permohonan")
+  alamat              String
+  rt                  String             @map("rt") @db.VarChar(3)
+  rw                  String             @map("rw") @db.VarChar(3)
+  desa                String
+  kecamatan           String
+  kabupaten           String
+  provinsi            String
+  kodePos             String             @map("kode_pos") @db.VarChar(5)
+  dokumenAkta         String?            @map("dokumen_akta")
+  dokumenKTP          String?            @map("dokumen_ktp")
+  dokumenPengantar    String?            @map("dokumen_pengantar")
+  catatan             String?
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime           @updatedAt @map("updated_at")
+  user                User               @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("permohonan_kk")
+}
+
+enum KategoriMedia {
+  GAMBAR
+  YOUTUBE
+}
+
+model BeritaKegiatan {
+  beritaId         String        @id @default(cuid()) @map("berita_id")
+  judul            String
+  slug             String        @unique
+  isi              String
+  kategoriMedia    KategoriMedia @default(GAMBAR) @map("kategori_media")
+  gambarUrl        String?       @map("gambar_url")
+  youtubeId        String?       @map("youtube_id")
+  tanggalKegiatan  DateTime      @map("tanggal_kegiatan")
+  penulisId        String        @map("penulis_id")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+  penulis          User          @relation(fields: [penulisId], references: [userId], onDelete: Cascade)
+
+  @@map("berita_kegiatan")
+}
+
+model StrukturOrganisasi {
+  strukturId String  @id @default(cuid()) @map("struktur_id")
+  nama       String
+  jabatan    String
+  fotoUrl    String? @map("foto_url")
+  urutan     Int     @default(1)
+  tingkat    Int     @default(1)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("struktur_organisasi")
+}
+
+model PerbaikanDesil {
+  perbaikanDesilId String   @id @default(cuid()) @map("perbaikan_desil_id")
+  userId           String   @map("user_id")
+  nomorPermohonan  String   @unique @map("nomor_permohonan")
+  namaKk           String   @map("nama_kk")
+  nikKk            String   @map("nik_kk")
+  noKk             String   @map("no_kk")
+  jumlahAnggota    Int      @map("jumlah_anggota")
+  alamat           String
+  namaJalan        String   @map("nama_jalan")
+  noRumah          String   @map("no_rumah")
+  jawaban          Json     @default("{}") @map("jawaban")
+  fotoUrls         Json     @default("[]") @map("foto_urls")
+  statusPermohonan String   @default("DIAJUKAN") @map("status_permohonan")
+  catatan          String?
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+  user             User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("perbaikan_desil")
+}
+
+model CekBansos {
+  cekBansosId      String   @id @default(cuid()) @map("cek_bansos_id")
+  userId           String   @map("user_id")
+  nomorPermohonan  String   @unique @map("nomor_permohonan")
+  namaKepalaKeluarga String @map("nama_kepala_keluarga")
+  noKk             String   @map("no_kk")
+  nik              String
+  fotoKkUrl        String   @map("foto_kk_url")
+  statusPermohonan String   @default("DIAJUKAN") @map("status_permohonan")
+  alasanDitolak    String?  @map("alasan_ditolak")
+  keteranganSelesai String? @map("keterangan_selesai")
+  fotoHasilUrl     String?  @map("foto_hasil_url")
+  petugasId        String?  @map("petugas_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+  user             User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("cek_bansos")
+}
+
+model DataWarga {
+  dataWargaId      String   @id @default(cuid()) @map("data_warga_id")
+  userId           String   @map("user_id")
+  noKk             String   @map("no_kk")
+  nik              String   @unique
+  namaLengkap      String   @map("nama_lengkap")
+  jenisKelamin     String   @map("jenis_kelamin")
+  statusKeluarga   String   @map("status_keluarga")
+  tempatLahir      String   @map("tempat_lahir")
+  tanggalLahir     DateTime @map("tanggal_lahir")
+  agama            String
+  pendidikan       String
+  pekerjaan        String
+  statusPerkawinan String   @map("status_perkawinan")
+  kewarganegaraan  String   @default("WNI") @map("kewarganegaraan")
+  namaAyah         String   @map("nama_ayah")
+  namaIbu          String   @map("nama_ibu")
+  namaPanggilan    String?  @map("nama_panggilan")
+  noHp             String?  @map("no_hp")
+  punyaKtp         String   @default("BELUM") @map("punya_ktp")
+  bantuan          Json     @default("[]")
+  bpjs             String?
+  desil            String?
+  alamat           String   @default("KP. CEMPLANG")
+  noRt             String   @default("001") @map("no_rt")
+  noRw             String   @default("002") @map("no_rw")
+  fotoKk           String?  @map("foto_kk")
+  keterangan       String?
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+  user             User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([noRt, noRw])
+  @@map("data_warga")
+}
+
+model PendudukSementara {
+  pendudukSementaraId String   @id @default(cuid()) @map("penduduk_sementara_id")
+  userId              String   @map("user_id")
+  noKk                String   @map("no_kk")
+  nik                 String   @unique
+  namaLengkap         String   @map("nama_lengkap")
+  jenisKelamin        String   @map("jenis_kelamin")
+  statusKeluarga      String   @map("status_keluarga")
+  tempatLahir         String   @map("tempat_lahir")
+  tanggalLahir        DateTime @map("tanggal_lahir")
+  agama               String
+  pendidikan          String
+  pekerjaan           String
+  statusPerkawinan    String   @map("status_perkawinan")
+  statusKeterangan    String   @default("KONTRAK") @map("status_keterangan")
+  alamatAsal          String   @default("") @map("alamat_asal")
+  noHp                String?  @map("no_hp")
+  namaPanggilan       String?  @map("nama_panggilan")
+  namaAyah           String   @default("-") @map("nama_ayah")
+  namaIbu            String   @default("-") @map("nama_ibu")
+  alamat              String   @default("KP. CEMPLANG")
+  noRt                String   @default("001") @map("no_rt")
+  noRw                String   @default("002") @map("no_rw")
+  fotoKk              String?  @map("foto_kk")
+  bantuan             Json     @default("[]")
+  bpjs                String?
+  tanggalMasuk        DateTime @default(now()) @map("tanggal_masuk")
+  tanggalKeluar       DateTime? @map("tanggal_keluar")
+  keterangan          String?
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+  user                User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  fotoKtpKk           String?  @map("foto_ktp_kk")
+  fotoKartuKk         String?  @map("foto_kartu_kk")
+  @@map("penduduk_sementara")
+}
+
+model Kejadian {
+  kejadianId    String   @id @default(cuid()) @map("kejadian_id")
+  userId        String   @map("user_id")
+  jenisKejadian String   @map("jenis_kejadian")
+  noKk          String   @default("") @map("no_kk")
+  namaLengkap   String   @map("nama_lengkap")
+  nik           String?
+  jenisKelamin  String   @default("") @map("jenis_kelamin")
+  tanggal       DateTime
+  keterangan    String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  user          User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("kejadian")
+}
+
+model PenerimaSembako {
+  penerimaSembakoId Int      @id @default(autoincrement()) @map("id")
+  userId            String   @map("userId")
+  noKk              String   @map("noKK")
+  nik               String
+  namaLengkap       String   @map("namaLengkap")
+  jenisKelamin      String   @map("jenisKelamin")
+  statusKeluarga    String   @map("statusKeluarga")
+  tanggalLahir      String   @default("") @map("tanggalLahir")
+  alamat            String   @default("KP. CEMPLANG")
+  noRt              String   @default("001") @map("noRt")
+  noRw              String   @default("002") @map("noRw")
+  keterangan        String?
+  createdAt         DateTime @default(now()) @map("createdAt")
+  updatedAt         DateTime @updatedAt @map("updatedAt")
+  user              User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("PenerimaSembako")
+}
+
+model SembakoSnapshot {
+  sembakoSnapshotId Int      @id @default(autoincrement()) @map("id")
+  rtId              Int      @default(1) @map("rtId")
+  userId            String?  @map("userId")
+  nama              String
+  jumlahPenerima    Int      @map("jumlahPenerima")
+  data              String
+  createdAt         DateTime @default(now()) @map("createdAt")
+  updatedAt         DateTime @updatedAt @map("updatedAt")
+
+  @@map("SembakoSnapshot")
+}
+
+
+model LaporanBulanan {
+  id         Int      @id @default(autoincrement())
+  rtId       Int      @default(1)
+  bulan      Int
+  tahun      Int
+  data       String
+  keterangan String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([rtId, bulan, tahun])
+}
+
+
+model SuratPengantar {
+  id           Int      @id @default(autoincrement())
+  rtId         Int      @default(1)
+  nomorSurat   String
+  namaPemohon  String
+  nik          String
+  tujuan       String
+  keterangan   String?
+  ketuaRW      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// ===== LAMPID (Laporan Penduduk) — fitur Kelola Lampid =====
+// Laporan Bulanan: snapshot per bulan/tahun, format sheet JULI 2026 Excel.
+// Laporan Usia: snapshot distribusi penduduk per kelompok umur.
+// Data disimpan sebagai JSON string (struktur lengkap laporan saat di-generate).
+model LaporanLampidBulanan {
+  id         Int      @id @default(autoincrement())
+  bulan      Int
+  tahun      Int
+  data       String   // JSON: { rows: [...], agamaRows: [...], totals: {...} }
+  keterangan String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([bulan, tahun])
+  @@map("laporan_lampid_bulanan")
+}
+
+model LaporanLampidUsia {
+  id         Int      @id @default(autoincrement())
+  bulan      Int
+  tahun      Int
+  data       String   // JSON: { rows: [...], total: {l, p, jml} }
+  keterangan String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([bulan, tahun])
+  @@map("laporan_lampid_usia")
+}
