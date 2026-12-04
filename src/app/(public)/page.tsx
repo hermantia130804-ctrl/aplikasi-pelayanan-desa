@@ -3,6 +3,30 @@ import Image from "next/image";
 import { prisma } from "@/lib/prisma";
 import { StrukturSlider } from "@/components/struktur-slider";
 import { ArrowRight, ShieldCheck, MapPin, Phone, Users, Map, Landmark } from "lucide-react";
+import { unstable_cache } from "next/cache";
+
+// Statistik permohonan di-cache 1 jam.
+// Sebelumnya: 9 query count DB dijalankan setiap load landing (TTFB 0,4-0,7s).
+// Data statistik landing bersifat informatif (bukan real-time), jadi cache aman.
+const getStatistikPermohonan = unstable_cache(
+    async () => {
+        const [totalPengguna, ktp, sktm, skl, skk, sku, skd, pindah, kk] = await Promise.all([
+            prisma.user.count(),
+            prisma.permohonanKTP.count(),
+            prisma.permohonanSKTM.count(),
+            prisma.permohonanSKL.count(),
+            prisma.permohonanSKK.count(),
+            prisma.permohonanSKU.count(),
+            prisma.permohonanSKD.count(),
+            prisma.permohonanPindah.count(),
+            prisma.permohonanKK.count(),
+        ]);
+        const totalPermohonan = ktp + sktm + skl + skk + sku + skd + pindah + kk;
+        return { totalPengguna, totalPermohonan };
+    },
+    ["landing-statistik-permohonan"],
+    { revalidate: 3600 }
+);
 
 export const dynamic = "force-dynamic";
 
@@ -36,18 +60,7 @@ const keunggulan = [
 ];
 
 export default async function PublicHomePage() {
-    const [totalPengguna, ktp, sktm, skl, skk, sku, skd, pindah, kk] = await Promise.all([
-        prisma.user.count(),
-        prisma.permohonanKTP.count(),
-        prisma.permohonanSKTM.count(),
-        prisma.permohonanSKL.count(),
-        prisma.permohonanSKK.count(),
-        prisma.permohonanSKU.count(),
-        prisma.permohonanSKD.count(),
-        prisma.permohonanPindah.count(),
-        prisma.permohonanKK.count(),
-    ]);
-    const totalPermohonan = ktp + sktm + skl + skk + sku + skd + pindah + kk;
+    const { totalPengguna, totalPermohonan } = await getStatistikPermohonan();
 
     return (
         <div>
@@ -330,11 +343,17 @@ export default async function PublicHomePage() {
     );
 }
 
+const getStrukturOrganisasi = unstable_cache(
+    async () => prisma.strukturOrganisasi.findMany({
+        orderBy: [{ tingkat: "asc" }, { urutan: "asc" }],
+    }),
+    ["landing-struktur-organisasi"],
+    { revalidate: 3600 }
+);
+
 async function StrukturSection() {
     try {
-        const struktur = await prisma.strukturOrganisasi.findMany({
-            orderBy: [{ tingkat: "asc" }, { urutan: "asc" }],
-        });
+        const struktur = await getStrukturOrganisasi();
 
         const tingkatGroups: Record<number, typeof struktur> = {};
         for (const p of struktur) {
