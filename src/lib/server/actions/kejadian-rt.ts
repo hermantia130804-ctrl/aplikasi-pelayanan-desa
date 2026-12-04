@@ -5,7 +5,7 @@ import { ApiError } from "next/dist/server/api-utils";
 import status from "http-status";
 import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "../services/session";
-import { toUpperCase, autoKtpStatus } from "../utils/kependudukan";
+import { toUpperCase, autoKtpStatus, autoPromoteKepalaKeluarga } from "../utils/kependudukan";
 
 const getSession = async () => {
   const s = await findCurrentSessionService();
@@ -166,7 +166,16 @@ export async function kejadianRTAction(operation: string, payload?: unknown) {
         const tetap = await prisma.dataWarga.findFirst({ where: { nik } });
         if (tetap) {
           wargaSnapshot = { table: "DataWarga", data: tetap as unknown as Record<string, unknown> };
+          // Simpan info KK untuk auto-promote jika yang mati adalah kepala keluarga
+          const isKK = (tetap.statusKeluarga || "").toUpperCase() === "KEPALA KELUARGA";
+          const noKkForPromote = isKK ? tetap.noKk : null;
           await prisma.dataWarga.deleteMany({ where: { nik } });
+          // Auto-promote: istri/anak jadi KK pengganti
+          if (noKkForPromote) {
+            try {
+              await autoPromoteKepalaKeluarga(prisma as unknown as Parameters<typeof autoPromoteKepalaKeluarga>[0], noKkForPromote);
+            } catch (e) { console.error("Auto-promote KK (MATI) gagal:", e); }
+          }
         } else {
           const sem = await prisma.pendudukSementara.findFirst({ where: { nik } });
           if (sem) {
@@ -181,7 +190,16 @@ export async function kejadianRTAction(operation: string, payload?: unknown) {
         const tetap = await prisma.dataWarga.findFirst({ where: { nik } });
         if (tetap) {
           wargaSnapshot = { table: "DataWarga", data: tetap as unknown as Record<string, unknown> };
+          // Simpan info KK untuk auto-promote jika yang pindah adalah kepala keluarga
+          const isKK = (tetap.statusKeluarga || "").toUpperCase() === "KEPALA KELUARGA";
+          const noKkForPromote = isKK ? tetap.noKk : null;
           await prisma.dataWarga.deleteMany({ where: { nik } });
+          // Auto-promote: istri/anak jadi KK pengganti
+          if (noKkForPromote) {
+            try {
+              await autoPromoteKepalaKeluarga(prisma as unknown as Parameters<typeof autoPromoteKepalaKeluarga>[0], noKkForPromote);
+            } catch (e) { console.error("Auto-promote KK (PINDAH) gagal:", e); }
+          }
         } else {
           const sem = await prisma.pendudukSementara.findFirst({ where: { nik } });
           if (sem) {
@@ -429,3 +447,4 @@ export async function kejadianRTAction(operation: string, payload?: unknown) {
     return { status: 500, error: "Terjadi kesalahan pada server." };
   }
 }
+

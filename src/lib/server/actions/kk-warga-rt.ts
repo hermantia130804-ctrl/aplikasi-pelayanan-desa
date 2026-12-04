@@ -4,6 +4,7 @@ import { ApiError } from "next/dist/server/api-utils";
 import status from "http-status";
 import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "../services/session";
+import { urutkanAnggotaKK } from "../utils/kependudukan";
 
 const getSession = async () => {
   const s = await findCurrentSessionService();
@@ -95,8 +96,8 @@ export async function kkWargaRTAction(operation: string, payload?: unknown) {
       let results = Array.from(kkMap.values());
       // Sort: namaKK ascending
       results.sort((a, b) => a.namaKK.localeCompare(b.namaKK));
-      // Filter by query (batasi panjang query agar tidak query gede tak terkontrol)
-      const q = typeof p.q === "string" ? p.q.trim().slice(0, 100) : "";
+      // Filter by query
+      const q = p.q?.trim();
       if (q) {
         const ql = q.toLowerCase();
         results = results.filter(r =>
@@ -105,29 +106,21 @@ export async function kkWargaRTAction(operation: string, payload?: unknown) {
           r.alamat.toLowerCase().includes(ql)
         );
       }
-      return { status: 200, data: results.slice(0, 500) };
+      return { status: 200, data: results };
     }
 
     // ===== LOAD KK: load semua anggota keluarga dari noKk tertentu =====
     if (operation === "loadKK") {
-      const noKk = typeof p.noKk === "string" ? p.noKk.trim() : "";
-      if (!noKk || noKk.length < 6) throw new ApiError(status.BAD_REQUEST, "No KK tidak valid");
-      const members = await prisma.dataWarga.findMany({
+      const noKk = p.noKk;
+      if (!noKk) throw new ApiError(status.BAD_REQUEST, "No KK tidak valid");
+      const rawMembers = await prisma.dataWarga.findMany({
         where: { ...whereWilayah, noKk: String(noKk) },
       });
-      if (members.length === 0) {
+      if (rawMembers.length === 0) {
         throw new ApiError(status.NOT_FOUND, "Data KK tidak ditemukan di wilayah Anda");
       }
-      // Sort di JS: Kepala Keluarga di baris pertama, sisanya urut tanggalLahir asc.
-      // (orderBy alfabetis statusKeluarga di Prisma tidak menjamin KK di baris 1.)
-      members.sort((a, b) => {
-        const aKK = (a.statusKeluarga || "").toUpperCase() === "KEPALA KELUARGA";
-        const bKK = (b.statusKeluarga || "").toUpperCase() === "KEPALA KELUARGA";
-        if (aKK !== bKK) return aKK ? -1 : 1;
-        const at = a.tanggalLahir?.getTime() || 0;
-        const bt = b.tanggalLahir?.getTime() || 0;
-        return at - bt;
-      });
+      // Urutkan: KEPALA KELUARGA urutan 1, ISTRI urutan 2, ANAK urutan 3, dst
+      const members = urutkanAnggotaKK(rawMembers);
       const kk = members.find(m => (m.statusKeluarga || "").toUpperCase() === "KEPALA KELUARGA");
       const kkData: KKData = {
         noKk: String(noKk),
@@ -162,3 +155,4 @@ export async function kkWargaRTAction(operation: string, payload?: unknown) {
     return { status: 500, error: "Terjadi kesalahan pada server" };
   }
 }
+

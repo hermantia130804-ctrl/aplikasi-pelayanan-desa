@@ -8,6 +8,7 @@ import { MESSAGE } from "@/constants/message";
 import { errorHandler } from "../services/error";
 import { findCurrentSessionService } from "../services/session";
 import { createDataWargaSchema, updateDataWargaSchema } from "@/lib/validators/data-warga";
+import { autoPromoteKepalaKeluarga } from "../utils/kependudukan";
 
 const requireSession = async () => {
   const session = await findCurrentSessionService();
@@ -202,7 +203,24 @@ export const deleteDataWargaAction = async (id: string) => {
       throw new ApiError(status.FORBIDDEN, "Tidak berhak menghapus.");
     }
 
+    // Simpan info untuk auto-promote KK jika yang dihapus adalah kepala keluarga
+    const isKK = (existing.statusKeluarga || "").toUpperCase() === "KEPALA KELUARGA";
+    const noKkForPromote = isKK ? existing.noKk : null;
+
     await prisma.dataWarga.delete({ where: { dataWargaId: id } });
+
+    // Auto-promote: jika KK dihapus, istri/anak otomatis jadi KK
+    if (noKkForPromote) {
+      try {
+        const promotedNik = await autoPromoteKepalaKeluarga(prisma as unknown as Parameters<typeof autoPromoteKepalaKeluarga>[0], noKkForPromote);
+        if (promotedNik) {
+          console.log(`Auto-promote KK: ${promotedNik} menjadi KEPALA KELUARGA untuk KK ${noKkForPromote}`);
+        }
+      } catch (e) {
+        console.error("Auto-promote KK gagal (non-fatal):", e);
+      }
+    }
+
     revalidatePath("/data-warga");
     revalidatePath("/kelola-data-warga");
     return { status: status.OK, message: "Data warga berhasil dihapus" };
@@ -210,3 +228,4 @@ export const deleteDataWargaAction = async (id: string) => {
     return errorHandler(error);
   }
 };
+

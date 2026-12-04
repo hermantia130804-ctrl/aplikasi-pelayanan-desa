@@ -5,20 +5,56 @@ import { rateLimit } from "../utils/rate-limit";
 
 const SYSTEM_PROMPT = `Kamu adalah AI OCR spesialis untuk membaca Kartu Keluarga (KK) Indonesia.
 
-Baca gambar KK Indonesia dan kembalikan data JSON EXACTLY sesuai schema.
+Baca gambar KK Indonesia dan kembalikan data JSON EXACTLY sesuai schema berikut.
 
 LAYOUT KK INDONESIA:
-BAGIAN HEADER: NO. KK, NAMA KEPALA KELUARGA, ALAMAT, RT/RW, KEL/DESA, KECAMATAN, KABUPATEN/KOTA, PROVINSI, NAMA AYAH, NAMA IBU.
-BAGIAN TABEL: NO, NIK, NAMA, JK, TEMPAT LAHIR, TANGGAL LAHIR (DD-MM-YYYY -> YYYY-MM-DD), AGAMA, PENDIDIKAN, PEKERJAAN, STATUS PERKAWINAN, STATUS HUBUNGAN DALAM KELUARGA, KEWARGANEGARAAN.
+- BAGIAN HEADER: No. KK, Nama Kepala Keluarga, Alamat, RT/RW, Kel/Desa, Kecamatan, Kabupaten/Kota, Provinsi
+- TABEL UTAMA (Table A - kolom 1-9): No, Nama Lengkap, NIK, Jenis Kelamin, Tempat Lahir, Tanggal Lahir (DD-MM-YYYY -> YYYY-MM-DD), Agama, Pendidikan, Jenis Pekerjaan, Golongan Darah
+- TABEL LANJUTAN (Table B - kolom 10-17): No, Status Perkawinan, Tanggal Perkawinan, Status Hubungan Dalam Keluarga, Kewarganegaraan, No. Paspor, No. KITAP, Nama Ayah, Nama Ibu
+
+PENTING - STATUS HUBUNGAN DALAM KELUARGA:
+Kolom "Status Hubungan Dalam Keluarga" adalah kolom nomor (12) di Table B.
+Nilai valid: KEPALA KELUARGA, ISTRI, SUAMI, ANAK, MERTUA, MENANTU, CUCU, ORANG TUA, LAINNYA
+Pastikan setiap anggota keluarga memiliki nilai status_hubungan yang benar dari kolom ini.
 
 NILAI VALID:
 - Agama: ISLAM, KRISTEN, BUDHA, HINDU, LAINNYA
 - Pendidikan: TIDAK/BELUM SEKOLAH, BELUM TAMAT SD/SEDERAJAT, TIDAK TAMAT SD/SEDERAJAT, SD/SEDERAJAT, SMP/SEDERAJAT, SMA/SEDERAJAT, PAKET A, PAKET B, PAKET C, SLB, D1, D2, D3, S1, S2, S3
 - Pekerjaan: PELAJAR/MAHASISWA, PNS, SOPIR, USTADZ/MUBALIGH, PEDAGANG, BELUM/TIDAK BEKERJA, BURUH HARIAN LEPAS, MENGURUS RUMAH TANGGA, WIRASWASTA, PEGAWAI ASN, KARYAWAN SWASTA, TNI, POLRI
 - Status Perkawinan: BELUM MENIKAH, KAWIN, CERAI HIDUP, CERAI MATI
-- Status Keluarga: KEPALA KELUARGA, ISTRI, ANAK, MERTUA, MENANTU, CUCU, LAINNYA
+- Status Hubungan: KEPALA KELUARGA, ISTRI, SUAMI, ANAK, MERTUA, MENANTU, CUCU, ORANG TUA, LAINNYA
 
-KEMBALIKAN HANYA JSON.`;
+JSON SCHEMA (gunakan field name EXACTLY seperti ini):
+{
+  "no_kk": "16 digit nomor KK",
+  "nama_kepala_keluarga": "string",
+  "alamat": "string",
+  "rt": "string",
+  "rw": "string",
+  "kel_desa": "string",
+  "kecamatan": "string",
+  "kabupaten_kota": "string",
+  "provinsi": "string",
+  "nama_ayah": "string",
+  "nama_ibu": "string",
+  "anggota_keluarga": [
+    {
+      "nik": "16 digit",
+      "nama_lengkap": "string",
+      "jenis_kelamin": "LAKI-LAKI atau PEREMPUAN",
+      "tempat_lahir": "string",
+      "tanggal_lahir": "YYYY-MM-DD",
+      "agama": "string",
+      "pendidikan": "string",
+      "pekerjaan": "string",
+      "status_perkawinan": "string",
+      "status_hubungan": "KEPALA KELUARGA / ISTRI / ANAK / dll - WAJIB diisi dari kolom Status Hubungan Dalam Keluarga di KK",
+      "kewarganegaraan": "WNI atau WNA"
+    }
+  ]
+}
+
+KEMBALIKAN HANYA JSON, tanpa markdown, tanpa penjelasan.`;
 
 const MODELS_FALLBACK = ["gemini-flash-lite-latest", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-2.5-flash"];
 
@@ -38,11 +74,6 @@ export async function scanKKAction(imageDataUrl: string) {
     const session = await findCurrentSessionService();
     if (!session?.user) {
       return { ok: false, error: "Anda harus login untuk menggunakan fitur scan KK." };
-    }
-    // (#4 Fix) Role check: hanya ADMIN, PETUGAS, RT yang bisa scan KK (input data warga)
-    const isStaffOrRT = session.user.role === "ADMIN" || session.user.role === "PETUGAS" || session.user.role === "RT";
-    if (!isStaffOrRT) {
-      return { ok: false, error: "Hanya admin, petugas, atau Ketua RT yang dapat menggunakan scan KK." };
     }
 
     // (#12) Rate limit per user.
@@ -131,7 +162,7 @@ export async function scanKKAction(imageDataUrl: string) {
         pendidikan: String(a.pendidikan ?? ""),
         pekerjaan: String(a.pekerjaan ?? a.jenis_pekerjaan ?? a.nama_pekerjaan ?? ""),
         statusPerkawinan: String(a.status_perkawinan ?? a.statusPerkawinan ?? ""),
-        statusKeluarga: String(a.status_hubungan ?? a.status_keluarga ?? a.statusKeluarga ?? ""),
+        statusKeluarga: String(a.status_hubungan_dalam_keluarga ?? a.status_hubungan ?? a.status_keluarga ?? a.status_hubungan_keluarga ?? a.statusKeluarga ?? a.hubungan ?? a.hubungan_keluarga ?? ""),
         kewarganegaraan: String(a.kewarganegaraan ?? "WNI"),
     });
     const anggotaNorm = (Array.isArray(anggotaRaw) ? anggotaRaw : []).map(mapAnggota);
@@ -159,3 +190,4 @@ export async function scanKKAction(imageDataUrl: string) {
     return { ok: false, error: "Terjadi kesalahan pada server." };
   }
 }
+

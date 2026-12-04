@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { FotoKepalaKeluarga } from '@/components/foto-kepala-keluarga';
-import { FotoKtpKkKeluarga } from '@/components/foto-ktp-kk-keluarga';
 import {
   Dialog,
   DialogContent,
@@ -100,8 +99,6 @@ interface Penduduk {
   tanggalKeluar: string | null;
   bpjs: string | null; alamat: string; keterangan: string | null;
   fotoKk?: string | null;
-  fotoKtpKk?: string | null;
-  fotoKartuKk?: string | null;
 }
 
 interface KKGroup {
@@ -458,7 +455,7 @@ export default function TabPenduduk({ isAdmin = true, isActive = false, wilayah:
         nik: String(a.nik ?? ""),
         namaLengkap: String(a.nama_lengkap ?? a.namaLengkap ?? a.nama ?? ""),
         jenisKelamin: String(a.jenis_kelamin ?? a.jk ?? a.jenisKelamin ?? ""),
-        statusKeluarga: String(a.status_hubungan ?? a.status_keluarga ?? a.statusKeluarga ?? ""),
+        statusKeluarga: String(a.status_hubungan_dalam_keluarga ?? a.status_hubungan ?? a.status_keluarga ?? a.status_hubungan_keluarga ?? a.statusKeluarga ?? a.hubungan ?? a.hubungan_keluarga ?? ""),
         tempatLahir: String(a.tempat_lahir ?? a.tempatLahir ?? ""),
         tanggalLahir: String(a.tanggal_lahir ?? a.tanggalLahir ?? ""),
         agama: String(a.agama ?? ""),
@@ -1317,16 +1314,6 @@ export default function TabPenduduk({ isAdmin = true, isActive = false, wilayah:
                             _refreshKey={lastRefresh}
                           />
                         ))}
-                        {group.kepala && (
-                          <FotoKtpKkKeluarga
-                            recordId={group.kepala.pendudukSementaraId}
-                            fotoKtpKk={group.kepala.fotoKtpKk}
-                            fotoKartuKk={group.kepala.fotoKartuKk}
-                            namaKepala={group.kepala.namaLengkap}
-                            canEdit={isAdmin}
-                            onUpdated={() => fetchPenduduk()}
-                          />
-                        )}
                       </div>
                     )}
                   </CardContent>
@@ -2135,3 +2122,4 @@ function PendudukRow({
     </div>
   );
 }
+

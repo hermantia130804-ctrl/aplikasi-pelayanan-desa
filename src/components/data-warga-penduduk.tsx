@@ -443,7 +443,7 @@ export default function TabPenduduk({ isAdmin = true, canEdit, isActive = false,
         nik: String(a.nik ?? ""),
         namaLengkap: String(a.nama_lengkap ?? a.namaLengkap ?? a.nama ?? ""),
         jenisKelamin: String(a.jenis_kelamin ?? a.jk ?? a.jenisKelamin ?? ""),
-        statusKeluarga: String(a.status_hubungan ?? a.status_keluarga ?? a.statusKeluarga ?? ""),
+        statusKeluarga: String(a.status_hubungan_dalam_keluarga ?? a.status_hubungan ?? a.status_keluarga ?? a.status_hubungan_keluarga ?? a.statusKeluarga ?? a.hubungan ?? a.hubungan_keluarga ?? ""),
         tempatLahir: String(a.tempat_lahir ?? a.tempatLahir ?? ""),
         tanggalLahir: String(a.tanggal_lahir ?? a.tanggalLahir ?? ""),
         agama: String(a.agama ?? ""),
@@ -464,6 +464,22 @@ export default function TabPenduduk({ isAdmin = true, canEdit, isActive = false,
       parsedData.namaIbu = String(rawHeader.nama_ibu ?? rawHeader.namaIbu ?? "") || (parsedData.namaIbu ?? "");
       parsedData.anggota = anggotaRaw.map(mapA);
       // ===== End normalisasi client =====
+
+      // Urutkan anggota: KEPALA KELUARGA urutan 1, ISTRI urutan 2, ANAK urutan 3, dst
+      const kkPriority = (sk: string): number => {
+        const u = String(sk ?? '').toUpperCase();
+        if (u === 'KEPALA KELUARGA') return 0;
+        if (u === 'ISTRI' || u === 'SUAMI') return 1;
+        if (u === 'ANAK') return 2;
+        if (u === 'MENANTU') return 3;
+        if (u === 'CUCU') return 4;
+        return 5;
+      };
+      if (Array.isArray(parsedData.anggota)) {
+        (parsedData.anggota as Record<string, unknown>[]).sort((a, b) =>
+          kkPriority(String(a.statusKeluarga)) - kkPriority(String(b.statusKeluarga))
+        );
+      }
 
       const kepala = parsedData.anggota?.find((a: Record<string, unknown>) => a.statusKeluarga === 'KEPALA KELUARGA') || parsedData.anggota?.[0];
       const otherAnggota = parsedData.anggota?.filter((a: Record<string, unknown>) => a.statusKeluarga !== 'KEPALA KELUARGA') || [];
@@ -2094,3 +2110,4 @@ function PendudukRow({
     </div>
   );
 }
+

@@ -39,3 +39,94 @@ export function autoKtpStatus(tanggalLahir: string | Date): string {
   const { umurTahun } = hitungUmur(tanggalLahir);
   return umurTahun >= 19 ? "PUNYA" : "BELUM";
 }
+
+// ===== Auto-promote Kepala Keluarga =====
+// Dipanggil saat KEPALA KELUARGA dihapus (delete manual atau MATI/PINDAH).
+// Urutan prioritas pengganti:
+//   1. ISTRI (statusKeluarga === "ISTRI") — istri jadi KK
+//   2. Jika tidak ada istri, ANAK tertua (statusKeluarga === "ANAK", urut tanggalLahir asc)
+//   3. Jika tidak ada anak, anggota tersisa pertama (apapun statusnya)
+//
+// Parameter: prisma client, noKk dari KK yang dihapus
+// Return: nik anggota yang di-promote (atau null jika KK kosong / tidak ada yang promote)
+export async function autoPromoteKepalaKeluarga(
+  prismaClient: {
+    dataWarga: {
+      findMany: (args: { where: Record<string, unknown>; orderBy?: unknown[] }) => Promise<Array<Record<string, unknown>>>;
+      update: (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => Promise<unknown>;
+    };
+  },
+  noKk: string,
+): Promise<string | null> {
+  if (!noKk) return null;
+
+  // Ambil semua anggota tersisa di KK ini (setelah KK lama dihapus)
+  const tersisa = await prismaClient.dataWarga.findMany({
+    where: { noKk },
+    orderBy: [{ tanggalLahir: "asc" }],
+  });
+
+  if (tersisa.length === 0) return null; // KK kosong
+
+  // 1. Cari ISTRI
+  const istri = tersisa.find((w) => {
+    const sk = String(w.statusKeluarga ?? "").toUpperCase();
+    return sk === "ISTRI" || sk === "SUAMI";
+  });
+  if (istri) {
+    await prismaClient.dataWarga.update({
+      where: { dataWargaId: String(istri.dataWargaId) },
+      data: { statusKeluarga: "KEPALA KELUARGA" },
+    });
+    return String(istri.nik);
+  }
+
+  // 2. Cari ANAK tertua
+  const anak = tersisa.find((w) => {
+    const sk = String(w.statusKeluarga ?? "").toUpperCase();
+    return sk === "ANAK";
+  });
+  if (anak) {
+    await prismaClient.dataWarga.update({
+      where: { dataWargaId: String(anak.dataWargaId) },
+      data: { statusKeluarga: "KEPALA KELUARGA" },
+    });
+    return String(anak.nik);
+  }
+
+  // 3. Anggota tersisa pertama (apapun statusnya) — promote jadi KK
+  const pengganti = tersisa[0];
+  await prismaClient.dataWarga.update({
+    where: { dataWargaId: String(pengganti.dataWargaId) },
+    data: { statusKeluarga: "KEPALA KELUARGA" },
+  });
+  return String(pengganti.nik);
+}
+
+// ===== Urutkan anggota keluarga by status priority =====
+// KEPALA KELUARGA = urutan 1, ISTRI/SUAMI = urutan 2, sisanya urutan lain
+export function urutkanAnggotaKK<T extends { statusKeluarga?: string; tanggalLahir?: string | Date }>(
+  anggota: T[],
+): T[] {
+  const priority = (sk: string): number => {
+    const u = String(sk ?? "").toUpperCase();
+    if (u === "KEPALA KELUARGA") return 0;
+    if (u === "ISTRI" || u === "SUAMI") return 1;
+    if (u === "ANAK") return 2;
+    if (u === "MENANTU") return 3;
+    if (u === "CUCU") return 4;
+    if (u === "MERTUA") return 5;
+    if (u === "ORANG TUA") return 6;
+    return 7; // LAINNYA dll
+  };
+  return [...anggota].sort((a, b) => {
+    const pa = priority(String(a.statusKeluarga));
+    const pb = priority(String(b.statusKeluarga));
+    if (pa !== pb) return pa - pb;
+    // Same priority: sort by tanggalLahir ascending (oldest first)
+    const da = a.tanggalLahir ? new Date(a.tanggalLahir).getTime() : 0;
+    const db = b.tanggalLahir ? new Date(b.tanggalLahir).getTime() : 0;
+    return da - db;
+  });
+}
+
