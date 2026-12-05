@@ -33,6 +33,7 @@ const TUGAS_PETUGAS_OPTIONS = [
   "Kelola Permohonan SKU",
   "Kelola Permohonan SKD",
   "Kelola Perbaikan Desil",
+  "Cek Status Bansos",
 ];
 
 type UserUpdateFormProps = {
@@ -316,3 +317,4 @@ export const UserUpdateForm = ({ data: initialData, className, ...props }: UserU
     )
 
 }
+

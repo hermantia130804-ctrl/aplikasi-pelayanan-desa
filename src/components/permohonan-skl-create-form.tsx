@@ -197,7 +197,7 @@ export const PermohonanSKLCreateForm = () => {
                                                 </FormControl>
                                             </PopoverTrigger>
                                             <PopoverContent className="w-auto p-0" align="start">
-                                                <Calendar
+                                                <Calendar captionLayout="dropdown"
                                                     mode="single"
                                                     selected={field.value}
                                                     onSelect={field.onChange}
@@ -352,7 +352,7 @@ export const PermohonanSKLCreateForm = () => {
                                                 </FormControl>
                                             </PopoverTrigger>
                                             <PopoverContent className="w-auto p-0" align="start">
-                                                <Calendar
+                                                <Calendar captionLayout="dropdown"
                                                     mode="single"
                                                     selected={field.value}
                                                     onSelect={field.onChange}
@@ -493,7 +493,7 @@ export const PermohonanSKLCreateForm = () => {
                                                 </FormControl>
                                             </PopoverTrigger>
                                             <PopoverContent className="w-auto p-0" align="start">
-                                                <Calendar
+                                                <Calendar captionLayout="dropdown"
                                                     mode="single"
                                                     selected={field.value}
                                                     onSelect={field.onChange}
@@ -652,3 +652,4 @@ export const PermohonanSKLCreateForm = () => {
         </div>
     );
 };
+

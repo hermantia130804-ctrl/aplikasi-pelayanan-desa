@@ -66,14 +66,46 @@ export const notifikasiPetugasBaru = async (jenis: string, detail: { nomor?: str
 
     // Petugas yang bertugas untuk jenis ini (boleh kosong bila belum ada
     // jabatan yang cocok — admin tetap dinotifikasi di bawah).
-    const petugas = jabatanBertugas.length
+    const petugasByJabatan = jabatanBertugas.length
       ? await prisma.user.findMany({
           where: { role: "PETUGAS", jabatan: { in: jabatanBertugas } },
         })
       : [];
 
-    if (jabatanBertugas.length && !petugas.length) {
-      console.error(`[NOTIF] Tidak ada petugas dengan jabatan: ${jabatanBertugas.join(", ")}`);
+    // (#FIX) JUGA cari petugas berdasarkan tugasPetugas (checkbox list di form ubah pengguna).
+    // Mapping jenis permohonan → label tugas di TUGAS_PETUGAS_OPTIONS.
+    const JENIS_KE_TUGAS: Record<string, string> = {
+      "KTP": "Kelola Permohonan KTP",
+      "KK": "Kelola Permohonan KK",
+      "SKL": "Kelola Permohonan SKL",
+      "SKTM": "Kelola Permohonan SKTM",
+      "SKK": "Kelola Permohonan SKK",
+      "SKU": "Kelola Permohonan SKU",
+      "SKD": "Kelola Permohonan SKD",
+      "Perbaikan Desil": "Kelola Perbaikan Desil",
+      "Cek Status Bansos": "Cek Status Bansos",
+    };
+    const tugasLabel = JENIS_KE_TUGAS[jenis];
+    const semuaPetugas = await prisma.user.findMany({ where: { role: "PETUGAS" } });
+    const petugasByTugas = tugasLabel
+      ? semuaPetugas.filter((p) => {
+          try {
+            const tugas: string[] = JSON.parse(p.tugasPetugas ?? "[]");
+            return Array.isArray(tugas) && tugas.includes(tugasLabel);
+          } catch { return false; }
+        })
+      : [];
+
+    // Gabung & dedup petugas (by userId)
+    const seen = new Set<string>();
+    const petugas = [...petugasByJabatan, ...petugasByTugas].filter((p) => {
+      if (seen.has(p.userId)) return false;
+      seen.add(p.userId);
+      return true;
+    });
+
+    if (!petugas.length) {
+      console.error(`[NOTIF] Tidak ada petugas untuk jenis: ${jenis}`);
     }
 
     for (const p of petugas) {

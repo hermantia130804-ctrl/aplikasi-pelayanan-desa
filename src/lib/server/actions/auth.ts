@@ -59,7 +59,7 @@ export const signInAction = async (payload: TSignInSchema) => {
           const r = await findUserByEmailService(email);
           data = r.data;
         }
-        if (!data) throw new ApiError(status.UNAUTHORIZED, global.UNAUTHORIZED);
+        if (!data) throw new ApiError(status.UNAUTHORIZED, message.SIGN_IN_INCORRECT);
         if (!data.verifiedAt) throw new ApiError(status.UNAUTHORIZED, message.SIGN_IN_NOT_VERIFIED);
         if (data.status !== "ACTIVE") throw new ApiError(status.UNAUTHORIZED, message.SIGN_IN_NOT_ACTIVE);
         const isPasswordValid = await verifyPasswordHash(data.password, password);
@@ -273,3 +273,4 @@ export const validateEmailVerificationAction = async (id: string) => {
         return errorHandler(error);
     }
 };
+
