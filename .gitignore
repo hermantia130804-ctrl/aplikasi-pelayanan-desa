@@ -58,3 +58,14 @@ layout.tsx.bak
 tes-*
 template.xlsx
 *.sql
+
+# File sampah (jangan commit)
+diagnose-*.js
+fix-*.js
+setup-*.js
+push-db.js
+sociomile-*.js
+*.zip
+*.bak
+*.bak.*
+*.v3

@@ -542,6 +542,8 @@ model DataWarga {
   user             User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
 
   @@index([noRt, noRw])
+  @@index([noKk])
+  @@index([statusKeluarga])
   @@map("data_warga")
 }
 
@@ -580,6 +582,8 @@ model PendudukSementara {
   updatedAt           DateTime @updatedAt @map("updated_at")
   user                User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
 
+  @@index([noRt, noRw])
+  @@index([noKk])
   @@map("penduduk_sementara")
 }
 
@@ -597,6 +601,8 @@ model Kejadian {
   updatedAt     DateTime @updatedAt @map("updated_at")
   user          User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
 
+  @@index([nik])
+  @@index([tanggal])
   @@map("kejadian")
 }
 
