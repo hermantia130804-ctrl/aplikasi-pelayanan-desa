@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "@/lib/server/services/session";
 import { WelcomeBansosCard } from "@/components/welcome-bansos-card";
+import { autoDeleteOldPermohonan } from "@/lib/server/services/permohonan-delete";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +73,10 @@ function toBars(rows: GroupResult[]): Array<{ label: string; nilai: number }> {
 }
 
 export default async function BerandaPage() {
+  // AUTO-DELETE: hapus permohonan yang sudah ditindak lanjut lebih dari 5 hari
+  // Lazy cleanup — jalan saat dashboard dibuka (admin/petugas/RT lihat beranda)
+  await autoDeleteOldPermohonan().catch(() => {});
+
   // Fetch session untuk welcome card (USER & RT only)
   const session = await findCurrentSessionService();
   const showWelcome = session?.user && (session.user.role === "USER" || session.user.role === "RT");
@@ -259,3 +264,4 @@ export default async function BerandaPage() {
     </div>
   );
 }
+

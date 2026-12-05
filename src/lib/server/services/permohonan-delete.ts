@@ -77,3 +77,124 @@ export const deletePermohonanWithFiles = async (jenis: string, id: string) => {
       throw new Error(`Jenis permohonan tidak dikenal: ${jenis}`);
   }
 };
+
+/**
+ * AUTO-DELETE: Hapus permohonan yang sudah ditindak lanjut (DISETUJUI/DITOLAK)
+ * dan belum dihapus dalam 5 hari sejak tindak lanjut.
+ *
+ * Dipanggil saat:
+ * - Admin/petugas membuka halaman permohonan (lazy cleanup)
+ * - Dashboard dibuka
+ *
+ * Logic:
+ * - Cari semua permohonan dengan status != DIAJUKAN (sudah ditindak lanjut)
+ * - Filter: updatedAt < (now - 5 hari)
+ * - Hapus record + file dokumen (via deletePermohonanWithFiles)
+ *
+ * Return: jumlah record yang dihapus (untuk logging)
+ */
+export const autoDeleteOldPermohonan = async (): Promise<number> => {
+  const threshold = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000); // 5 hari yang lalu
+  let totalDeleted = 0;
+
+  try {
+    // KTP: status DISETUJUI atau DITOLAK, updatedAt < 5 hari
+    const oldKTP = await prisma.permohonanKTP.findMany({
+      where: { statusPermohonan: { in: ["DISETUJUI", "DITOLAK"] }, updatedAt: { lt: threshold } },
+      select: { permohonanKtpId: true },
+    });
+    for (const r of oldKTP) {
+      try { await deletePermohonanWithFiles("KTP", r.permohonanKtpId); totalDeleted++; } catch {}
+    }
+
+    // KK
+    const oldKK = await prisma.permohonanKK.findMany({
+      where: { statusPermohonan: { in: ["DISETUJUI", "DITOLAK"] }, updatedAt: { lt: threshold } },
+      select: { permohonanKKId: true },
+    });
+    for (const r of oldKK) {
+      try { await deletePermohonanWithFiles("KK", r.permohonanKKId); totalDeleted++; } catch {}
+    }
+
+    // SKL
+    const oldSKL = await prisma.permohonanSKL.findMany({
+      where: { statusPermohonan: { in: ["DISETUJUI", "DITOLAK"] }, updatedAt: { lt: threshold } },
+      select: { permohonanSKLId: true },
+    });
+    for (const r of oldSKL) {
+      try { await deletePermohonanWithFiles("SKL", r.permohonanSKLId); totalDeleted++; } catch {}
+    }
+
+    // SKTM
+    const oldSKTM = await prisma.permohonanSKTM.findMany({
+      where: { statusPermohonan: { in: ["DISETUJUI", "DITOLAK"] }, updatedAt: { lt: threshold } },
+      select: { permohonanSKTMId: true },
+    });
+    for (const r of oldSKTM) {
+      try { await deletePermohonanWithFiles("SKTM", r.permohonanSKTMId); totalDeleted++; } catch {}
+    }
+
+    // SKK
+    const oldSKK = await prisma.permohonanSKK.findMany({
+      where: { statusPermohonan: { in: ["DISETUJUI", "DITOLAK"] }, updatedAt: { lt: threshold } },
+      select: { permohonanSKKId: true },
+    });
+    for (const r of oldSKK) {
+      try { await deletePermohonanWithFiles("SKK", r.permohonanSKKId); totalDeleted++; } catch {}
+    }
+
+    // SKU
+    const oldSKU = await prisma.permohonanSKU.findMany({
+      where: { statusPermohonan: { in: ["DISETUJUI", "DITOLAK"] }, updatedAt: { lt: threshold } },
+      select: { permohonanSKUId: true },
+    });
+    for (const r of oldSKU) {
+      try { await deletePermohonanWithFiles("SKU", r.permohonanSKUId); totalDeleted++; } catch {}
+    }
+
+    // SKD
+    const oldSKD = await prisma.permohonanSKD.findMany({
+      where: { statusPermohonan: { in: ["DISETUJUI", "DITOLAK"] }, updatedAt: { lt: threshold } },
+      select: { permohonanSKDId: true },
+    });
+    for (const r of oldSKD) {
+      try { await deletePermohonanWithFiles("SKD", r.permohonanSKDId); totalDeleted++; } catch {}
+    }
+
+    // PINDAH
+    const oldPindah = await prisma.permohonanPindah.findMany({
+      where: { statusPermohonan: { in: ["DISETUJUI", "DITOLAK"] }, updatedAt: { lt: threshold } },
+      select: { permohonanPindahId: true },
+    });
+    for (const r of oldPindah) {
+      try { await deletePermohonanWithFiles("PINDAH", r.permohonanPindahId); totalDeleted++; } catch {}
+    }
+
+    // Perbaikan Desil
+    const oldDesil = await prisma.perbaikanDesil.findMany({
+      where: { statusPermohonan: { in: ["DISETUJUI", "DITOLAK"] }, updatedAt: { lt: threshold } },
+      select: { perbaikanDesilId: true },
+    });
+    for (const r of oldDesil) {
+      try { await prisma.perbaikanDesil.delete({ where: { perbaikanDesilId: r.perbaikanDesilId } }); totalDeleted++; } catch {}
+    }
+
+    // Cek Bansos
+    const oldBansos = await prisma.cekBansos.findMany({
+      where: { statusPermohonan: { in: ["SELESAI"] }, updatedAt: { lt: threshold } },
+      select: { cekBansosId: true },
+    });
+    for (const r of oldBansos) {
+      try { await prisma.cekBansos.delete({ where: { cekBansosId: r.cekBansosId } }); totalDeleted++; } catch {}
+    }
+
+    if (totalDeleted > 0) {
+      console.log(`[AUTO-DELETE] ${totalDeleted} permohonan lama dihapus (lebih dari 5 hari sejak tindak lanjut)`);
+    }
+  } catch (error) {
+    console.error("[AUTO-DELETE] Error:", error);
+  }
+
+  return totalDeleted;
+};
+
