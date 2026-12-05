@@ -31,3 +31,32 @@ export const requireAdminPage = async () => requireStaffPage(false);
 
 // Khusus aksi berbahaya (hapus/kelola pengguna): tetap admin penuh
 export const requireFullAdminPage = async () => requireStaffPage(true);
+
+// (#TUGAS) Guard tugas petugas: cek apakah petugas ditugaskan modul ini.
+// ADMIN selalu diizinkan. PETUGAS dicek berdasarkan tugasPetugas (JSON array checkbox).
+// Jika tidak ditugaskan → return { authorized: false } (layout akan tampilkan pesan akses ditolak).
+// Parameter tugas bisa string tunggal atau array (untuk modul yang punya beberapa sub-tugas).
+export const requireTugasPage = async (tugas: string | string[]) => {
+  const session = await requireStaffPage(false);
+  const user = await prisma.user.findUnique({ where: { userId: session.user.userId } });
+  if (!user) redirect(PATHS.SIGN_IN);
+
+  // ADMIN selalu diizinkan
+  if (user.role === "ADMIN") return { authorized: true };
+
+  // PETUGAS: cek tugasPetugas checkbox list
+  if (user.role === "PETUGAS") {
+    try {
+      const tugasList: string[] = JSON.parse(user.tugasPetugas ?? "[]");
+      const tugasArr = Array.isArray(tugas) ? tugas : [tugas];
+      const hasAny = tugasArr.some((t) => tugasList.includes(t));
+      return { authorized: hasAny };
+    } catch {
+      return { authorized: false };
+    }
+  }
+
+  // Role lain (RT, USER): diizinkan (mereka punya pembatasan sendiri)
+  return { authorized: true };
+};
+
