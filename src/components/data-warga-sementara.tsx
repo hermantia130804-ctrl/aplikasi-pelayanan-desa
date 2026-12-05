@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { FotoKepalaKeluarga } from '@/components/foto-kepala-keluarga';
+import { FotoKtpKkKeluarga } from '@/components/foto-ktp-kk-keluarga';
 import {
   Dialog,
   DialogContent,
@@ -99,6 +100,8 @@ interface Penduduk {
   tanggalKeluar: string | null;
   bpjs: string | null; alamat: string; keterangan: string | null;
   fotoKk?: string | null;
+  fotoKtpKk?: string | null;
+  fotoKartuKk?: string | null;
 }
 
 interface KKGroup {
@@ -1314,6 +1317,16 @@ export default function TabPenduduk({ isAdmin = true, isActive = false, wilayah:
                             _refreshKey={lastRefresh}
                           />
                         ))}
+                        {group.kepala && (
+                          <FotoKtpKkKeluarga
+                            recordId={group.kepala.pendudukSementaraId}
+                            fotoKtpKk={group.kepala.fotoKtpKk}
+                            fotoKartuKk={group.kepala.fotoKartuKk}
+                            namaKepala={group.kepala.namaLengkap}
+                            canEdit={isAdmin}
+                            onUpdated={() => fetchPenduduk()}
+                          />
+                        )}
                       </div>
                     )}
                   </CardContent>

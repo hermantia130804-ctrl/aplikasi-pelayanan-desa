@@ -569,6 +569,8 @@ model PendudukSementara {
   noRt                String   @default("001") @map("no_rt")
   noRw                String   @default("002") @map("no_rw")
   fotoKk              String?  @map("foto_kk")
+  fotoKtpKk           String?  @map("foto_ktp_kk")
+  fotoKartuKk         String?  @map("foto_kartu_kk")
   bantuan             Json     @default("[]")
   bpjs                String?
   tanggalMasuk        DateTime @default(now()) @map("tanggal_masuk")
