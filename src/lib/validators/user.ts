@@ -43,11 +43,12 @@ export const updateUserSchema = z.object({
   jabatan: z.string().optional(),
   noRt: z.string().optional(),
   noRw: z.string().optional(),
+  namaDusun: z.string().optional(),
   namaKetua: z.string().optional(),
   alamatRt: z.string().optional(),
   foto: z.string().optional(),
-  tugasPetugas: z.string().optional(), // JSON array string of task names
-  role: z.enum(["ADMIN", "PETUGAS", "USER", "RT"]).optional(),
+  tugasPetugas: z.string().optional(),
+  role: z.enum(["ADMIN", "PETUGAS", "USER", "RT", "KETUA_RW", "KEPALA_DUSUN"]).optional(),
   password: z.union([z.literal(""), z.string().min(8, MESSAGE.INVALID_PASSWORD).max(255)]).optional(),
 });
 
@@ -61,3 +62,4 @@ export type TCreateUserSchema = z.infer<typeof createUserSchema>;
 export type TUpdateUserSchema = z.infer<typeof updateUserSchema>;
 export type TUpdateUserPasswordSchema = z.infer<typeof updateUserPasswordSchema>;
 export type TFindManyUserSchema = z.infer<typeof findManyUserSchema>;
+

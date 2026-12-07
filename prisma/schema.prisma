@@ -19,6 +19,8 @@ enum Role {
   PETUGAS
   USER
   RT
+  KETUA_RW
+  KEPALA_DUSUN
 }
 
 enum Status {
@@ -114,6 +116,7 @@ model User {
   tugasPetugas String? @map("tugas_petugas")  // JSON array of task names for PETUGAS
   noRt         String?  @map("no_rt")
   noRw         String?  @map("no_rw")
+  namaDusun    String?  @map("nama_dusun")
   namaKetua    String?  @map("nama_ketua")
   alamatRt     String?  @map("alamat_rt")
   detailBansos String?  @map("detail_bansos")
@@ -728,3 +731,4 @@ enum StatusCekBansos {
   DITOLAK
   SELESAI
 }
+

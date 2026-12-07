@@ -22,7 +22,7 @@ const requireStaffPage = async (requireFullAdmin: boolean) => {
   }
   const ok = requireFullAdmin
     ? user.role === "ADMIN"
-    : user.role === "ADMIN" || user.role === "PETUGAS";
+    : user.role === "ADMIN" || user.role === "PETUGAS" || user.role === "KETUA_RW" || user.role === "KEPALA_DUSUN";
   if (!ok) redirect("/dashboard");
   return session;
 };
@@ -59,4 +59,5 @@ export const requireTugasPage = async (tugas: string | string[]) => {
   // Role lain (RT, USER): diizinkan (mereka punya pembatasan sendiri)
   return { authorized: true };
 };
+
 

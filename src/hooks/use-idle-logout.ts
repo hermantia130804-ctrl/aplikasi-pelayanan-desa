@@ -1,15 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 const IDLE_MS = 10 * 60 * 1000; // 10 menit
 const WARNING_BEFORE_MS = 60 * 1000; // peringatan 1 menit sebelum logout
-const CHECK_INTERVAL_MS = 10 * 1000; // cek tiap 10 detik (lebih responsif di mobile)
+const CHECK_INTERVAL_MS = 5 * 1000; // cek tiap 5 detik
 
-// Event yang menandakan user aktif.
-// touchstart/touchmove/touchend khusus mobile (mousemove tidak fire di HP).
 const EVENTS = [
     "mousemove",
     "mousedown",
@@ -24,7 +21,6 @@ const EVENTS = [
 ];
 
 export function useIdleLogout(enabled: boolean) {
-    const router = useRouter();
     const lastActivityRef = useRef<number>(Date.now());
     const isLoggingOutRef = useRef(false);
     const warningShownRef = useRef(false);
@@ -32,20 +28,34 @@ export function useIdleLogout(enabled: boolean) {
     useEffect(() => {
         if (!enabled) return;
 
-        // Reset timestamp aktivitas terakhir (dipanggil oleh event user interaction)
         const markActive = () => {
             if (isLoggingOutRef.current) return;
             lastActivityRef.current = Date.now();
             warningShownRef.current = false;
         };
 
-        // Cek apakah user sudah idle lebih dari 10 menit
-        const checkIdle = async () => {
+        const doLogout = async () => {
+            if (isLoggingOutRef.current) return;
+            isLoggingOutRef.current = true;
+            toast.info("Anda keluar otomatis karena tidak ada aktivitas selama 10 menit.");
+
+            // Panggil API signout (lebih reliable dari server action dynamic import)
+            try {
+                await fetch("/api/auth/signout", { method: "POST" });
+            } catch (e) {
+                console.error("Idle logout: fetch signout gagal", e);
+            }
+
+            // SELALU redirect — tidak peduli fetch berhasil atau gagal
+            window.location.href = "/masuk";
+        };
+
+        const checkIdle = () => {
             if (isLoggingOutRef.current) return;
             const now = Date.now();
             const idleFor = now - lastActivityRef.current;
 
-            // Peringatan 1 menit sebelum logout (cuma sekali)
+            // Peringatan 1 menit sebelum logout
             if (
                 idleFor >= IDLE_MS - WARNING_BEFORE_MS &&
                 idleFor < IDLE_MS &&
@@ -59,18 +69,7 @@ export function useIdleLogout(enabled: boolean) {
 
             // Idle lebih dari 10 menit -> logout
             if (idleFor >= IDLE_MS) {
-                isLoggingOutRef.current = true;
-                toast.info("Anda keluar otomatis karena tidak ada aktivitas selama 10 menit.");
-                // Hard redirect ke login (paling reliable)
-                // Coba panggil server action untuk hapus session di DB
-                try {
-                    const { signOutAction } = await import("@/lib/server/actions/auth");
-                    await signOutAction();
-                } catch (e) {
-                    console.error("Idle logout: signOutAction gagal", e);
-                }
-                // SELALU redirect, tidak peduli server action berhasil atau gagal
-                window.location.href = "/masuk";
+                doLogout();
             }
         };
 
@@ -79,32 +78,22 @@ export function useIdleLogout(enabled: boolean) {
             window.addEventListener(e, markActive, { passive: true });
         });
 
-        // BUG FIX: Saat tab visible lagi (user balik dari app lain / unlock HP),
-        // JANGAN reset lastActivity. Cukup cek idle — kalau sudah > 10 menit, logout.
-        // (Sebelumnya markActive() dipanggil di sini, yang reset timer dan
-        //  membuat logout tidak pernah fire saat user balik dari background.)
+        // Saat tab visible lagi (user balik dari background)
         const onVisibility = () => {
             if (document.visibilityState === "visible") {
                 checkIdle();
             }
         };
         document.addEventListener("visibilitychange", onVisibility);
-
-        // Backup: window focus (untuk browser yang tidak fire visibilitychange
-        // saat user balik dari app lain di HP)
         window.addEventListener("focus", checkIdle);
 
-        // Backup: pageshow (untuk bfcache restoration di mobile Safari/Chrome)
-        window.addEventListener("pageshow", (e) => {
-            if (e.persisted) {
-                // Page restored from bfcache — cek idle
-                checkIdle();
-            }
-        });
+        // Backup: pageshow (bfcache restoration)
+        const onPageShow = (e: PageTransitionEvent) => {
+            if (e.persisted) checkIdle();
+        };
+        window.addEventListener("pageshow", onPageShow);
 
-        // Interval check: tiap 10 detik
-        // Mobile browser throttle setInterval saat background, tapi
-        // visibilitychange + focus handler akan catch up saat user balik.
+        // Interval check
         const intervalId = window.setInterval(checkIdle, CHECK_INTERVAL_MS);
 
         return () => {
@@ -112,7 +101,8 @@ export function useIdleLogout(enabled: boolean) {
             EVENTS.forEach((e) => window.removeEventListener(e, markActive));
             document.removeEventListener("visibilitychange", onVisibility);
             window.removeEventListener("focus", checkIdle);
+            window.removeEventListener("pageshow", onPageShow);
         };
-    }, [enabled, router]);
+    }, [enabled]);
 }
 

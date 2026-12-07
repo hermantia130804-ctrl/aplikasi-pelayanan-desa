@@ -30,19 +30,26 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
   try {
     const session = await requireUser();
     const isStaff = session.user.role === "ADMIN" || session.user.role === "PETUGAS";
+    const isKetuaRW = session.user.role === "KETUA_RW";
+    const isKepalaDusun = session.user.role === "KEPALA_DUSUN";
+    const isReadOnly = isKetuaRW || isKepalaDusun; // read-only roles
     const me = await prisma.user.findUnique({ where: { userId: session.user.userId } });
 
     // ===== LIST =====
     if (operation === "list") {
       const { search, filterRt, filterRw } = (payload ?? {}) as { search?: string; filterRt?: string; filterRw?: string };
-      // ADMIN/PETUGAS: bebas memilih wilayah (kosong = Semua RT/RW, tampil tergabung).
-      // Role lain (Ketua RT): TERKUNCI di level server ke wilayah RT-nya (kolom no_rt/no_rw tabel users) - tidak bisa dibobol dari client.
+      // ADMIN/PETUGAS: bebas memilih wilayah
+      // KETUA_RW: lihat semua RT di RW-nya (filter by noRw only)
+      // KEPALA_DUSUN: lihat semua RT/RW (no filter)
+      // RT: TERKUNCI ke wilayah RT-nya sendiri
       const where: Record<string, unknown> =
-        isStaff
+        isStaff || isKepalaDusun
           ? {}
-          : me?.noRt && me?.noRw
-            ? { noRt: me.noRt, noRw: me.noRw }
-            : { userId: session.user.userId };
+          : isKetuaRW && me?.noRw
+            ? { noRw: me.noRw }
+            : me?.noRt && me?.noRw
+              ? { noRt: me.noRt, noRw: me.noRw }
+              : { userId: session.user.userId };
       if (isStaff) {
         if (filterRt && filterRt !== "SEMUA") where.noRt = String(filterRt);
         if (filterRw && filterRw !== "SEMUA") where.noRw = String(filterRw);
@@ -79,6 +86,7 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
 
     // ===== CREATE =====
     if (operation === "create") {
+      if (isReadOnly) return { status: 403, error: "Anda tidak memiliki izin untuk menambah data (read-only)." };
       if (session.user.role !== "RT") throw new ApiError(status.FORBIDDEN, "Hanya Ketua RT yang dapat menginput.");
       if (!me?.noRt || !me.noRw) throw new ApiError(status.BAD_REQUEST, "Akun RT belum memiliki data wilayah.");
       const d = (payload ?? {}) as Record<string, string | string[] | undefined>;
@@ -140,6 +148,7 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
 
     // ===== UPDATE =====
     if (operation === "update") {
+      if (isReadOnly) return { status: 403, error: "Anda tidak memiliki izin untuk mengubah data (read-only)." };
       const { id, ...d } = (payload ?? {}) as Record<string, unknown>;
       if (!id) throw new ApiError(status.BAD_REQUEST, "ID diperlukan");
       const existing = await prisma.dataWarga.findUnique({ where: { dataWargaId: String(id) } });
@@ -188,6 +197,7 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
 
     // ===== DELETE =====
     if (operation === "delete") {
+      if (isReadOnly) return { status: 403, error: "Anda tidak memiliki izin untuk menghapus data (read-only)." };
       const { id } = (payload ?? {}) as { id?: string };
       if (!id) throw new ApiError(status.BAD_REQUEST, "ID diperlukan");
       const existing = await prisma.dataWarga.findUnique({ where: { dataWargaId: id } });
@@ -249,6 +259,7 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
 
     // ===== DELETE ALL (dengan konfirmasi ketik HAPUS) =====
     if (operation === "deleteAll") {
+      if (isReadOnly) return { status: 403, error: "Anda tidak memiliki izin untuk menghapus data (read-only)." };
       const { konfirmasi, filterRt, filterRw } = (payload ?? {}) as { konfirmasi?: string; filterRt?: string; filterRw?: string };
       if (konfirmasi !== "HAPUS") throw new ApiError(status.BAD_REQUEST, "Ketik HAPUS untuk konfirmasi.");
 
@@ -453,4 +464,5 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
     return { status: 500, error: "Terjadi kesalahan pada server" };
   }
 }
+
 

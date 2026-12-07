@@ -23,7 +23,7 @@ import { cache } from "react";
  * mentah dari cookie.
  */
 
-const SESSION_TTL_MS = 10 * 60 * 1000; // 10 menit (sebelumnya 24 jam)
+const SESSION_TTL_MS = 30 * 60 * 1000; // 30 menit (backup, client-side idle = 10 menit)
 
 export const createSessionService = async (userId: string) => {
     // token = nilai yang akan disimpan di cookie (tidak pernah masuk DB).
@@ -50,12 +50,14 @@ export const validateSessionService = async (token: string) => {
     if (!data) return { data: null };
     if (data.expiresAt < new Date()) return { data: null };
 
-    // SLIDING WINDOW: perpanjang session 10 menit dari sekarang setiap kali user aktif.
-    // Ini membuat session tetap hidup selama user aktif, tapi expired setelah 10 menit idle.
-    await prisma.session.update({
-        where: { sessionId },
-        data: { expiresAt: new Date(Date.now() + SESSION_TTL_MS) },
-    }).catch(() => {});
+    // Hanya perpanjang session jika tersisa < 5 menit (hindari query UPDATE di setiap request)
+    const remainingMs = data.expiresAt.getTime() - Date.now();
+    if (remainingMs < 5 * 60 * 1000) {
+        await prisma.session.update({
+            where: { sessionId },
+            data: { expiresAt: new Date(Date.now() + SESSION_TTL_MS) },
+        }).catch(() => {});
+    }
 
     const { user, ...session } = data;
     return { data: { user, session } };
@@ -101,4 +103,5 @@ export const findCurrentSessionService = cache(async () => {
     const result = await validateSessionService(token);
     return result.data;
 })
+
 
