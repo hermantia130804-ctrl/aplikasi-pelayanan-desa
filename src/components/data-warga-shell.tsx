@@ -174,7 +174,7 @@ export default function DataWargaShell({ isStaff, isAdmin = false, canAdd = fals
           <div className='flex flex-wrap items-center justify-between gap-1 mt-1'>
             <p className='text-xs opacity-90 min-w-0 break-words'>Ketua RT: {user.namaKetua ?? user.name}</p>
             <span className='text-[10px] opacity-75 bg-white/20 px-2 py-0.5 rounded-full whitespace-nowrap'>
-              {user.name}{isStaff ? ' (Admin)' : ' (RT)'}
+              {user.name}{isStaff ? (isAdmin ? ' (Admin)' : canAdd ? ' (Admin)' : ' (Staff)') : ' (RT)'}
             </span>
           </div>
         </div>
@@ -412,3 +412,4 @@ export default function DataWargaShell({ isStaff, isAdmin = false, canAdd = fals
 }
 
 export type { OpsiWilayah };
+

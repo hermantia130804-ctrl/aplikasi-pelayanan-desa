@@ -16,12 +16,12 @@ export default async function DataWargaPage() {
     });
     const rtInfo = { namaRT: meDoc?.noRt || "001", rw: meDoc?.noRw || "002", kelurahan: "SUKAMAJU", kecamatan: "CIBUNGBULANG", kabupaten: "BOGOR", provinsi: "JAWA BARAT", ketuaRT: meDoc?.namaKetua || null };
     const role = session.user.role;
-    const isStaff = role === "ADMIN" || role === "PETUGAS";
+    // isStaff = bisa lihat filter wilayah + semua data (seperti Kepala Desa)
+    // ADMIN, PETUGAS, KETUA_RW, KEPALA_DUSUN: isStaff=true (filter wilayah tampil, read-only untuk KETUA_RW/KEPALA_DUSUN)
+    const isStaff = role === "ADMIN" || role === "PETUGAS" || role === "KETUA_RW" || role === "KEPALA_DUSUN";
     // ADMIN saja: berhak hapus semua data (tombol Reset Data).
     const isAdmin = role === "ADMIN";
-    // ADMIN & RT: boleh kelola data warga — fitur SAMA PERSIS dengan admin.
-    //   Bedanya hanya: (1) filter wilayah tidak tampil utk RT (auto-scoped), (2) RT hanya lihat/kelola RT sendiri (di-lock server).
-    //   Petugas lain (termasuk Kasi) saat ini read-only (lihat data saja) — demi keamanan tombol Hapus Semua.
+    // ADMIN & RT: boleh input/edit/hapus data. KETUA_RW & KEPALA_DUSUN: read-only (sama seperti Kepala Desa).
     const canAdd = role === "ADMIN" || role === "RT";
 
     // Statistik awal (tanpa filter). Shell akan re-fetch saat admin memilih RT/RW tertentu.
@@ -46,3 +46,4 @@ export default async function DataWargaPage() {
         />
     );
 }
+

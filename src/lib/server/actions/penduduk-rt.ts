@@ -65,9 +65,19 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
       } else {
         where = { userId: session.user.userId };
       }
+      // Filter wilayah: ADMIN/PETUGAS bebas, KETUA_RW filter RT di RW-nya, KEPALA_DUSUN filter RT/RW di dusun-nya
       if (isStaff) {
         if (filterRt && filterRt !== "SEMUA") where.noRt = String(filterRt);
         if (filterRw && filterRw !== "SEMUA") where.noRw = String(filterRw);
+      } else if (isKetuaRW) {
+        if (filterRt && filterRt !== "SEMUA") where.noRt = String(filterRt);
+      } else if (isKepalaDusun) {
+        if (filterRt && filterRt !== "SEMUA") {
+          where = { noRt: String(filterRt) };
+          if (filterRw && filterRw !== "SEMUA") where.noRw = String(filterRw);
+        } else if (filterRw && filterRw !== "SEMUA") {
+          where = { noRw: String(filterRw) };
+        }
       }
       if (search) {
         where.OR = [
@@ -82,20 +92,35 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
       return { status: 200, data: dataSorted };
     }
 
-    // ===== LIST OPSI WILAYAH (untuk dropdown filter ADMIN/PETUGAS) =====
+    // ===== LIST OPSI WILAYAH (untuk dropdown filter) =====
     if (operation === "listRT") {
-      if (!isStaff) throw new ApiError(status.FORBIDDEN, "Akses ditolak.");
+      if (!isStaff && !isKetuaRW && !isKepalaDusun) throw new ApiError(status.FORBIDDEN, "Akses ditolak.");
       const [warga, sem, akun] = await Promise.all([
         prisma.dataWarga.findMany({ distinct: ["noRt", "noRw"], select: { noRt: true, noRw: true } }),
         prisma.pendudukSementara.findMany({ distinct: ["noRt", "noRw"], select: { noRt: true, noRw: true } }),
         prisma.user.findMany({ where: { role: "RT" }, select: { noRt: true, noRw: true } }),
       ]);
-      const map = new Map<string, { noRt: string; noRw: string }>();
+      let map = new Map<string, { noRt: string; noRw: string }>();
       for (const x of [...warga, ...sem, ...akun]) {
         const rt = x.noRt; const rw = x.noRw;
         if (rt && rw) map.set(`${rt}-${rw}`, { noRt: rt, noRw: rw });
       }
-      const data = Array.from(map.values()).sort((a, b) => a.noRt.localeCompare(b.noRt) || a.noRw.localeCompare(b.noRw));
+      let data = Array.from(map.values()).sort((a, b) => a.noRt.localeCompare(b.noRt) || a.noRw.localeCompare(b.noRw));
+
+      // KETUA_RW: filter hanya RT di RW-nya
+      if (isKetuaRW && me?.noRw) {
+        data = data.filter(d => d.noRw === me.noRw);
+      }
+      // KEPALA_DUSUN: filter hanya RT di dusun-nya (berdasarkan namaDusun akun RT)
+      if (isKepalaDusun && me?.namaDusun) {
+        const rtUsers = await prisma.user.findMany({
+          where: { role: "RT", namaDusun: me.namaDusun },
+          select: { noRt: true, noRw: true },
+        });
+        const dusunPairs = new Set(rtUsers.map(u => `${u.noRt}-${u.noRw}`));
+        data = data.filter(d => dusunPairs.has(`${d.noRt}-${d.noRw}`));
+      }
+
       return { status: 200, data };
     }
 
@@ -479,6 +504,7 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
     return { status: 500, error: "Terjadi kesalahan pada server" };
   }
 }
+
 
 
 
