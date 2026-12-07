@@ -234,15 +234,14 @@ export const UserUpdateForm = ({ data: initialData, className, ...props }: UserU
 
                                 {(form.watch("role") === "RT" || form.watch("role") === "KETUA_RW" || form.watch("role") === "KEPALA_DUSUN") && (
                                     <>
-                                    {form.watch("role") === "KEPALA_DUSUN" && (
+                                    {/* Nama Dusun: tampil untuk RT, KETUA_RW, KEPALA_DUSUN */}
                                     <FormField control={form.control} name="namaDusun" render={({ field }) => (
-                                        <FormItem className="lg:col-span-2">
-                                            <FormLabel>Nama Dusun</FormLabel>
-                                            <FormControl><Input placeholder="Contoh: Dusun Cemplang" {...field} /></FormControl>
+                                        <FormItem>
+                                            <FormLabel>Nomor Dusun</FormLabel>
+                                            <FormControl><Input type="number" placeholder="Contoh: 1, 2, 3" {...field} /></FormControl>
                                             <FormMessage />
                                         </FormItem>
                                     )} />
-                                    )}
                                     {form.watch("role") !== "KEPALA_DUSUN" && (
                                     <FormField control={form.control} name="noRt" render={({ field }) => (
                                         <FormItem>
@@ -252,6 +251,7 @@ export const UserUpdateForm = ({ data: initialData, className, ...props }: UserU
                                         </FormItem>
                                     )} />
                                     )}
+                                    {form.watch("role") !== "KEPALA_DUSUN" && (
                                     <FormField control={form.control} name="noRw" render={({ field }) => (
                                         <FormItem>
                                             <FormLabel>Nomor RW (wajib)</FormLabel>
@@ -259,6 +259,7 @@ export const UserUpdateForm = ({ data: initialData, className, ...props }: UserU
                                             <FormMessage />
                                         </FormItem>
                                     )} />
+                                    )}
                                     <FormField control={form.control} name="namaKetua" render={({ field }) => (
                                         <FormItem>
                                             <FormLabel>Nama {form.watch("role") === "KETUA_RW" ? "Ketua RW" : form.watch("role") === "KEPALA_DUSUN" ? "Kepala Dusun" : "Ketua RT"}</FormLabel>
@@ -331,5 +332,6 @@ export const UserUpdateForm = ({ data: initialData, className, ...props }: UserU
     )
 
 }
+
 
 

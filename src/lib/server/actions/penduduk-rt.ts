@@ -40,16 +40,31 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
       const { search, filterRt, filterRw } = (payload ?? {}) as { search?: string; filterRt?: string; filterRw?: string };
       // ADMIN/PETUGAS: bebas memilih wilayah
       // KETUA_RW: lihat semua RT di RW-nya (filter by noRw only)
-      // KEPALA_DUSUN: lihat semua RT/RW (no filter)
+      // KEPALA_DUSUN: lihat semua RT/RW yang dusun-nya cocok dengan namaDusun akunnya
+      //   (RT mendaftarkan dusun mereka saat akun dibuat, Kepala Dusun filter berdasarkan itu)
       // RT: TERKUNCI ke wilayah RT-nya sendiri
-      const where: Record<string, unknown> =
-        isStaff || isKepalaDusun
-          ? {}
-          : isKetuaRW && me?.noRw
-            ? { noRw: me.noRw }
-            : me?.noRt && me?.noRw
-              ? { noRt: me.noRt, noRw: me.noRw }
-              : { userId: session.user.userId };
+      let where: Record<string, unknown>;
+      if (isStaff) {
+        where = {};
+      } else if (isKepalaDusun && me?.namaDusun) {
+        // Cari semua RT/RW yang user-nya (ketua RT) punya namaDusun sama
+        const rtUsers = await prisma.user.findMany({
+          where: { role: "RT", namaDusun: me.namaDusun },
+          select: { noRt: true, noRw: true },
+        });
+        const rtRwPairs = rtUsers.map(u => ({ noRt: u.noRt, noRw: u.noRw }));
+        if (rtRwPairs.length > 0) {
+          where = { OR: rtRwPairs };
+        } else {
+          where = { userId: session.user.userId }; // fallback: tidak ada RT di dusun ini
+        }
+      } else if (isKetuaRW && me?.noRw) {
+        where = { noRw: me.noRw };
+      } else if (me?.noRt && me?.noRw) {
+        where = { noRt: me.noRt, noRw: me.noRw };
+      } else {
+        where = { userId: session.user.userId };
+      }
       if (isStaff) {
         if (filterRt && filterRt !== "SEMUA") where.noRt = String(filterRt);
         if (filterRw && filterRw !== "SEMUA") where.noRw = String(filterRw);
@@ -464,5 +479,6 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
     return { status: 500, error: "Terjadi kesalahan pada server" };
   }
 }
+
 
 
