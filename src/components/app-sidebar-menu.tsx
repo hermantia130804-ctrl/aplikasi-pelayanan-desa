@@ -22,6 +22,7 @@ type AppSidebarMenuProps = {
   title: TitleOrFn;
   items: {
     name: string;
+    desc?: string;
     url: string;
     icon: Icon;
     roles: Role[];
@@ -55,7 +56,12 @@ export const AppSidebarMenu = ({ title, items, user }: AppSidebarMenuProps) => {
                 onClick={() => { if (isMobile) setOpenMobile(false); }}
               >
                 <item.icon />
-                <span>{item.name}</span>
+                <span className="flex flex-col">
+                  <span>{item.name}</span>
+                  {item.desc && (
+                    <span className="text-[10px] text-gray-400 leading-tight">{item.desc}</span>
+                  )}
+                </span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -64,3 +70,4 @@ export const AppSidebarMenu = ({ title, items, user }: AppSidebarMenuProps) => {
     </SidebarGroup>
   );
 };
+

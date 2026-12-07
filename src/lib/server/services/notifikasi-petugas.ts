@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "../utils/email";
 import { kirimWa } from "./whatsapp";
-import { TUGAS_JABATAN } from "@/constants/jabatan";
+import { TUGAS_JABATAN, JABATAN_TANPA_NOTIF } from "@/constants/jabatan";
 import { escapeHtml } from "../utils/sanitize";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -87,8 +87,10 @@ export const notifikasiPetugasBaru = async (jenis: string, detail: { nomor?: str
     };
     const tugasLabel = JENIS_KE_TUGAS[jenis];
     const semuaPetugas = await prisma.user.findMany({ where: { role: "PETUGAS" } });
+    // Filter: skip Kepala Desa & Sekretaris Desa (tidak terima notif email/WA)
+    const petugasEligible = semuaPetugas.filter((p) => !JABATAN_TANPA_NOTIF.includes(p.jabatan ?? ""));
     const petugasByTugas = tugasLabel
-      ? semuaPetugas.filter((p) => {
+      ? petugasEligible.filter((p) => {
           try {
             const tugas: string[] = JSON.parse(p.tugasPetugas ?? "[]");
             return Array.isArray(tugas) && tugas.includes(tugasLabel);
@@ -157,3 +159,4 @@ export const notifikasiPetugasBaru = async (jenis: string, detail: { nomor?: str
     console.error("[NOTIF] Error notifikasi petugas:", e);
   }
 };
+

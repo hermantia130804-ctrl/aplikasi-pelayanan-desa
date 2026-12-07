@@ -60,16 +60,17 @@ export function useIdleLogout(enabled: boolean) {
             // Idle lebih dari 10 menit -> logout
             if (idleFor >= IDLE_MS) {
                 isLoggingOutRef.current = true;
+                toast.info("Anda keluar otomatis karena tidak ada aktivitas selama 10 menit.");
+                // Hard redirect ke login (paling reliable)
+                // Coba panggil server action untuk hapus session di DB
                 try {
                     const { signOutAction } = await import("@/lib/server/actions/auth");
                     await signOutAction();
-                    toast.info("Anda keluar otomatis karena tidak ada aktivitas selama 10 menit.");
-                    router.push("/");
-                    router.refresh();
-                } catch {
-                    // Fallback: redirect langsung ke login
-                    window.location.href = "/masuk";
+                } catch (e) {
+                    console.error("Idle logout: signOutAction gagal", e);
                 }
+                // SELALU redirect, tidak peduli server action berhasil atau gagal
+                window.location.href = "/masuk";
             }
         };
 
@@ -114,3 +115,4 @@ export function useIdleLogout(enabled: boolean) {
         };
     }, [enabled, router]);
 }
+
