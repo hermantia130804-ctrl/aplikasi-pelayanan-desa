@@ -16,6 +16,8 @@ import {
   TForgotPasswordSchema,
 } from "@/lib/validators/auth";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
@@ -33,6 +35,7 @@ export const ForgotPasswordForm = ({
   className,
   ...props
 }: React.ComponentProps<"div">) => {
+  const [isLoading, setIsLoading] = useState(false);
   const form = useForm<TForgotPasswordSchema>({
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: {
@@ -41,8 +44,8 @@ export const ForgotPasswordForm = ({
   });
 
   const onSubmit = form.handleSubmit(async (data) => {
+    setIsLoading(true);
     try {
-      console.log(data);
       const response = await forgotPasswordAction(data);
       if (response.status === 200) toast.success(response.message);
       else toast.error(response.message);
@@ -50,6 +53,8 @@ export const ForgotPasswordForm = ({
       if (error instanceof Error) {
         return toast.error("Terjadi kesalahan pada server.");
       }
+    } finally {
+      setIsLoading(false);
     }
   });
 
@@ -74,14 +79,21 @@ export const ForgotPasswordForm = ({
                       <FormItem>
                         <FormLabel>Email</FormLabel>
                         <FormControl>
-                          <Input placeholder="contoh@email.com" {...field} />
+                          <Input placeholder="contoh@email.com" {...field} disabled={isLoading} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  <Button type="submit" className="w-full">
-                    Kirim
+                  <Button type="submit" className="w-full" disabled={isLoading}>
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Mengirim...
+                      </>
+                    ) : (
+                      "Kirim"
+                    )}
                   </Button>
                 </div>
                 <div className="text-center text-sm">
@@ -100,3 +112,4 @@ export const ForgotPasswordForm = ({
     </div>
   );
 };
+

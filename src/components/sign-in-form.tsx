@@ -7,8 +7,10 @@ import { signInAction } from "@/lib/server/actions/auth";
 import { cn } from "@/lib/utils";
 import { signInSchema, TSignInSchema } from "@/lib/validators/auth";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { PasswordInput } from "@/components/password-input";
@@ -27,6 +29,7 @@ export const SignInForm = ({
 }: React.ComponentProps<"form">) => {
 
   const router = useRouter();
+  const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<TSignInSchema>({
     resolver: zodResolver(signInSchema),
@@ -37,6 +40,7 @@ export const SignInForm = ({
   });
 
   const onSubmit = form.handleSubmit(async (data) => {
+    setIsLoading(true);
     try {
       const response = await signInAction(data);
       if (response.status === 200) {
@@ -49,6 +53,8 @@ export const SignInForm = ({
       if (error instanceof Error) {
         return toast.error("Terjadi kesalahan pada server.");
       }
+    } finally {
+      setIsLoading(false);
     }
   });
 
@@ -73,7 +79,7 @@ export const SignInForm = ({
               <FormItem>
                 <FormLabel>Email atau NIK</FormLabel>
                 <FormControl>
-                  <Input placeholder="email atau NIK (16 digit)" {...field} />
+                  <Input placeholder="email atau NIK (16 digit)" {...field} disabled={isLoading} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -94,14 +100,21 @@ export const SignInForm = ({
                   </Link>
                 </div>
                 <FormControl>
-                  <PasswordInput placeholder="kata sandi" {...field} />
+                  <PasswordInput placeholder="kata sandi" {...field} disabled={isLoading} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
-          <Button type="submit" className="w-full">
-            Masuk
+          <Button type="submit" className="w-full" disabled={isLoading}>
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Memproses...
+              </>
+            ) : (
+              "Masuk"
+            )}
           </Button>
         </div>
         <div className="text-center text-sm">
@@ -123,3 +136,4 @@ export const SignInForm = ({
     </Form>
   );
 };
+
