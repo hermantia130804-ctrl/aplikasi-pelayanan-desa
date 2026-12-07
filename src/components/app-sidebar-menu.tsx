@@ -39,8 +39,9 @@ export const AppSidebarMenu = ({ title, items, user }: AppSidebarMenuProps) => {
 
   const filterItems = () => {
     let filtered = items.filter((item) => item.roles.includes(user.role));
-    // Kepala Desa & Sekretaris Desa: hanya 4 menu (Beranda, Kelola Data Warga, Progres Pengajuan, Pengaturan)
-    if (user.jabatan === "Kepala Desa" || user.jabatan === "Sekretaris Desa") {
+    // Kepala Desa & Sekretaris Desa (PETUGAS dengan jabatan tersebut): hanya 4 menu
+    // TIDAK berlaku untuk KETUA_RW dan KEPALA_DUSUN (mereka punya role sendiri, bukan jabatan)
+    if (user.role === "PETUGAS" && (user.jabatan === "Kepala Desa" || user.jabatan === "Sekretaris Desa")) {
       const allowedUrls = ["/dashboard", "/data-warga", "/progres-pengajuan", "/pengaturan"];
       filtered = filtered.filter((item) => allowedUrls.includes(item.url));
     }
@@ -76,5 +77,6 @@ export const AppSidebarMenu = ({ title, items, user }: AppSidebarMenuProps) => {
     </SidebarGroup>
   );
 };
+
 
 

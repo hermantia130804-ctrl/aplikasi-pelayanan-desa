@@ -8,20 +8,48 @@ export async function getStatistikDataWarga(filterRt?: string, filterRw?: string
   const session = await findCurrentSessionService();
   if (!session?.user) return null;
 
-  const isStaff = session.user.role === "ADMIN" || session.user.role === "PETUGAS";
-  const whereUser = isStaff ? {} : { userId: session.user.userId };
+  const role = session.user.role;
+  const isStaff = role === "ADMIN" || role === "PETUGAS";
+  const isKetuaRW = role === "KETUA_RW";
+  const isKepalaDusun = role === "KEPALA_DUSUN";
+  const isViewer = isKetuaRW || isKepalaDusun; // read-only roles yang bisa lihat semua data di wilayahnya
 
-  // Role RT: statistik terkunci ke wilayah RT-nya (kolom no_rt/no_rw), bukan hanya data yang ia buat sendiri
-  const me = await prisma.user.findUnique({ where: { userId: session.user.userId }, select: { noRt: true, noRw: true } });
-  const wilayahWhere: Record<string, unknown> =
-    !isStaff && me?.noRt && me?.noRw
-      ? { noRt: me.noRt, noRw: me.noRw }
-      : { ...whereUser };
+  const me = await prisma.user.findUnique({ where: { userId: session.user.userId }, select: { noRt: true, noRw: true, namaDusun: true } });
 
-  // ADMIN/PETUGAS: terapkan filter RT/RW yang dipilih di dropdown global (jika bukan SEMUA)
+  // Wilayah filter:
+  // ADMIN/PETUGAS: semua data (atau filter by RT/RW dropdown)
+  // KETUA_RW: semua RT di RW-nya
+  // KEPALA_DUSUN: semua RT/RW di dusun-nya
+  // RT: hanya RT sendiri
+  let wilayahWhere: Record<string, unknown>;
   if (isStaff) {
+    wilayahWhere = {};
     if (filterRt && filterRt !== "SEMUA") wilayahWhere.noRt = String(filterRt);
     if (filterRw && filterRw !== "SEMUA") wilayahWhere.noRw = String(filterRw);
+  } else if (isKepalaDusun && me?.namaDusun) {
+    // Cari semua RT/RW di dusun ini
+    const rtUsers = await prisma.user.findMany({
+      where: { role: "RT", namaDusun: me.namaDusun },
+      select: { noRt: true, noRw: true },
+    });
+    const pairs = rtUsers.map(u => ({ noRt: u.noRt, noRw: u.noRw }));
+    if (filterRt && filterRt !== "SEMUA") {
+      wilayahWhere = { noRt: String(filterRt) };
+      if (filterRw && filterRw !== "SEMUA") wilayahWhere.noRw = String(filterRw);
+    } else if (filterRw && filterRw !== "SEMUA") {
+      wilayahWhere = { noRw: String(filterRw) };
+    } else if (pairs.length > 0) {
+      wilayahWhere = { OR: pairs };
+    } else {
+      wilayahWhere = { userId: session.user.userId };
+    }
+  } else if (isKetuaRW && me?.noRw) {
+    wilayahWhere = { noRw: me.noRw };
+    if (filterRt && filterRt !== "SEMUA") wilayahWhere.noRt = String(filterRt);
+  } else if (me?.noRt && me?.noRw) {
+    wilayahWhere = { noRt: me.noRt, noRw: me.noRw };
+  } else {
+    wilayahWhere = { userId: session.user.userId };
   }
 
   const allPenduduk = await prisma.dataWarga.findMany({ where: wilayahWhere });
@@ -109,3 +137,4 @@ export async function getStatistikDataWarga(filterRt?: string, filterRw?: string
     kkL, kkP, sementaraKK, sementaraL, sementaraP, kejadianCounts,
   };
 }
+

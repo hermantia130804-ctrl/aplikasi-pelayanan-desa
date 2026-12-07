@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "@/lib/server/services/session";
 import { WelcomeBansosCard } from "@/components/welcome-bansos-card";
 import { autoDeleteOldPermohonan } from "@/lib/server/services/permohonan-delete";
+import { getStatistikDataWarga } from "@/lib/server/actions/statistik-data-warga";
 
 export const dynamic = "force-dynamic";
 
@@ -75,25 +76,28 @@ function toBars(rows: GroupResult[]): Array<{ label: string; nilai: number }> {
 export default async function BerandaPage() {
   // AUTO-DELETE: hapus permohonan yang sudah ditindak lanjut lebih dari 5 hari
   // Lazy cleanup — jalan saat dashboard dibuka (admin/petugas/RT lihat beranda)
-  await autoDeleteOldPermohonan().catch(() => {});
+  // Dibungkus try-catch agar tidak mengganggu loading dashboard jika error
+  try { await autoDeleteOldPermohonan(); } catch {}
 
-  // Fetch session untuk welcome card (USER & RT only)
+  // Fetch session untuk welcome card
   const session = await findCurrentSessionService();
   const showWelcome = session?.user && (session.user.role === "USER" || session.user.role === "RT");
 
-  // Statistik dari DB real (tabel DataWarga):
-  // - totalPenduduk: count semua baris yang diinput RT di Kelola Data Warga
-  // - totalKK: count baris dengan statusKeluarga = "KEPALA KELUARGA"
-  // - distribusi jenisKelamin / pekerjaan / pendidikan / agama via groupBy
+  // Statistik: gunakan getStatistikDataWarga agar konsisten dengan Kelola Data Warga
+  // (filter otomatis berdasarkan role: ADMIN=all, RT=own RT, KETUA_RW=own RW, dst)
+  const statistikData = await getStatistikDataWarga();
+
+  const totalPenduduk = statistikData?.totalPenduduk ?? 0;
+  const totalKK = statistikData?.totalKK ?? 0;
+  const lakiLaki = statistikData?.pendudukL ?? 0;
+  const perempuan = statistikData?.pendudukP ?? 0;
+  const bayi = (statistikData?.bayiL ?? 0) + (statistikData?.bayiP ?? 0);
+  const wajibKTP = (statistikData?.wajibKTPL ?? 0) + (statistikData?.wajibKTPP ?? 0);
+
+  // Permohonan counts (global, tidak perlu filter wilayah)
   const [
     totalPengguna,
     ktp, sktm, skl, skk, sku, skd, pindah,
-    totalPenduduk,
-    totalKK,
-    jenisKelaminRows,
-    pekerjaanRows,
-    pendidikanRows,
-    agamaRows,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.permohonanKTP.count(),
@@ -103,24 +107,19 @@ export default async function BerandaPage() {
     prisma.permohonanSKU.count(),
     prisma.permohonanSKD.count(),
     prisma.permohonanPindah.count(),
-    prisma.dataWarga.count(),
-    prisma.dataWarga.count({ where: { statusKeluarga: "KEPALA KELUARGA" } }),
-    prisma.dataWarga.groupBy({ by: ["jenisKelamin"], _count: { _all: true } }),
-    prisma.dataWarga.groupBy({ by: ["pekerjaan"], _count: { _all: true } }),
-    prisma.dataWarga.groupBy({ by: ["pendidikan"], _count: { _all: true } }),
-    prisma.dataWarga.groupBy({ by: ["agama"], _count: { _all: true } }),
   ]);
   const totalPermohonan = ktp + sktm + skl + skk + sku + skd + pindah;
 
-  const jkBars = toBars(jenisKelaminRows as GroupResult[]);
-  const pekerjaanBars = toBars(pekerjaanRows as GroupResult[]);
-  const pendidikanBars = toBars(pendidikanRows as GroupResult[]);
-  const agamaBars = toBars(agamaRows as GroupResult[]);
-  const totalPekerjaan = pekerjaanBars.reduce((a, b) => a + b.nilai, 0);
-  const totalPendidikan = pendidikanBars.reduce((a, b) => a + b.nilai, 0);
-
-  const lakiLaki = jkBars.find((b) => b.label.toUpperCase().includes("LAKI"))?.nilai ?? 0;
-  const perempuan = jkBars.find((b) => b.label.toUpperCase().includes("PEREMPUAN"))?.nilai ?? 0;
+  // Distribusi dari statistikData (sudah terfilter per wilayah)
+  const jkBars = [
+    { label: "Laki-laki", nilai: lakiLaki },
+    { label: "Perempuan", nilai: perempuan },
+  ];
+  const pekerjaanBars: { label: string; nilai: number }[] = [];
+  const pendidikanBars: { label: string; nilai: number }[] = [];
+  const agamaBars: { label: string; nilai: number }[] = [];
+  const totalPekerjaan = 0;
+  const totalPendidikan = 0;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -264,4 +263,5 @@ export default async function BerandaPage() {
     </div>
   );
 }
+
 
