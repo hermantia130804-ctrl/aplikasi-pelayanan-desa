@@ -47,8 +47,8 @@ export const AppSidebar = ({ user, ...props }: AppSidebarProps) => {
       </SidebarHeader>
       <SidebarContent>
         <AppSidebarMenu title="Dashboard" items={MENU.MAIN} user={user} />
-        <AppSidebarMenu title={(role) => (role === "ADMIN" ? "Admin" : "Petugas")} items={MENU.ADMIN} user={user} />
-        <AppSidebarMenu title="Masyarakat" items={MENU.USER} user={user} />
+        <AppSidebarMenu title={(role) => (role === "ADMIN" ? "Admin" : role === "PETUGAS" ? "Petugas" : "")} items={MENU.ADMIN} user={user} />
+        <AppSidebarMenu title="Layanan" items={MENU.USER} user={user} />
         <AppSidebarFooter items={MENU.FOOTER} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
@@ -57,3 +57,4 @@ export const AppSidebar = ({ user, ...props }: AppSidebarProps) => {
     </Sidebar>
   );
 }
+

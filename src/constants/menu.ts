@@ -9,7 +9,7 @@ const U = [Role.USER];
 const AP = [Role.ADMIN, Role.PETUGAS];
 const AU = [Role.ADMIN, Role.USER];
 const PU = [Role.PETUGAS, Role.USER];
-const ALL = [Role.ADMIN, Role.PETUGAS, Role.USER];
+const ALL = [Role.ADMIN, Role.PETUGAS, Role.USER, Role.RT, Role.KETUA_RW, Role.KEPALA_DUSUN];
 const RU = [Role.RT, Role.USER];
 const RD = [Role.RT, Role.KETUA_RW, Role.KEPALA_DUSUN]; // RT + Ketua RW + Kepala Dusun
 
@@ -51,5 +51,6 @@ export const MENU = {
         { name: "Pengaturan", url: PATHS.SETTING, icon: IconSettings2, roles: ALL },
     ]
 }
+
 
 
