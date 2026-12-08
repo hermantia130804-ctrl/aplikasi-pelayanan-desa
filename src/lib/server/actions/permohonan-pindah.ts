@@ -4,7 +4,6 @@ import { MESSAGE } from "@/constants/message";
 import { PATHS } from "@/constants/paths";
 import { findCurrentSessionService } from "@/lib/server/services/session";
 import { createPermohonanPindahService, deletePermohonanPindahService, findPermohonanPindahByIdService, followUpPermohonanPindahService, updatePermohonanPindahService } from "@/lib/server/services/permohonan-pindah";
-import { deletePermohonanWithFiles } from "@/lib/server/services/permohonan-delete";
 import { errorHandler } from "@/lib/server/services/error";
 import { kirimEmailStatusWarga } from "@/lib/server/services/permohonan-email-status";
 import { TCreatePermohonanPindahSchema, TFollowUpPermohonanPindahSchema, TUpdatePermohonanPindahSchema } from "@/lib/validators/permohonan-pindah";
@@ -80,7 +79,7 @@ export const deletePermohonanPindahAction = async (id: string) => {
     // Sebelumnya siapapun login bisa hapus permohonan siapapun via id.
     await assertKelola(id, data.user, { harusDiajukan: true });
 
-    await deletePermohonanWithFiles("PINDAH", id);
+    await deletePermohonanPindahService(id);
     revalidatePath(PATHS.PINDAH_REQUEST);
 
     return { status: status.OK, message: message.PERMOHONAN_PINDAH.DELETE_OK };
@@ -115,4 +114,3 @@ export const followUpPermohonanPindahAction = async (payload: TFollowUpPermohona
     return errorHandler(error);
   }
 };
-

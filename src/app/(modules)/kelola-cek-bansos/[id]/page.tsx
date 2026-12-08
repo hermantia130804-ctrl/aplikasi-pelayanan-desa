@@ -9,8 +9,6 @@ import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { ZoomableImage } from "@/components/zoomable-image";
 
-const idLocale = id && typeof id === "object" && "localize" in id ? id : undefined;
-
 export const dynamic = "force-dynamic";
 
 function Baris({ label, value }: { label: string; value?: string | number | null }) {
@@ -50,7 +48,7 @@ export default async function KelolaCekBansosDetailPage({ params }: { params: Pr
             <Badge variant={badgeVarian[d.statusPermohonan] ?? "outline"}>{d.statusPermohonan}</Badge>
           </div>
           <p className="text-muted-foreground -mt-2 text-sm">
-            Pemohon: {d.user?.name ?? "-"} ({d.user?.email ?? "-"}) · Diajukan {format(d.createdAt, "dd MMMM yyyy HH:mm", { locale: idLocale })}
+            Pemohon: {d.user?.name ?? "-"} ({d.user?.email ?? "-"}) · Diajukan {format(d.createdAt, "dd MMMM yyyy HH:mm", { locale: id })}
           </p>
 
           <div className="rounded-2xl border bg-card p-5">

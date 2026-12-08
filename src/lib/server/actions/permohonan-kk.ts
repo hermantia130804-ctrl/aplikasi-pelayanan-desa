@@ -6,7 +6,6 @@ import status from "http-status";
 import { revalidatePath } from "next/cache";
 import { ApiError } from "next/dist/server/api-utils";
 import { errorHandler } from "../services/error";
-import { deletePermohonanWithFiles } from "../services/permohonan-delete";
 import {
   createPermohonanKKService,
   deletePermohonanKKService,
@@ -96,7 +95,7 @@ export const updatePermohonanKKAction = async (id: string, payload: unknown) => 
 export const deletePermohonanKKAction = async (id: string) => {
   try {
     await requireFullAdmin();
-    await deletePermohonanWithFiles("KK", id);
+    await deletePermohonanKKService(id);
     revalidatePath("/permohonan-kk");
     return { status: status.OK, message: "Permohonan KK berhasil dihapus" };
   } catch (error) {
@@ -134,4 +133,3 @@ export const followUpPermohonanKKActionV2 = async (payload: unknown) => {
     return errorHandler(error);
   }
 };
-
