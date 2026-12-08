@@ -57,13 +57,15 @@ export async function getStatistikDataWarga(filterRt?: string, filterRw?: string
     where: { ...wilayahWhere, tanggalKeluar: null },
   });
 
-  // Kejadian: tabel tidak punya kolom RT, jadi difilter via No. KK milik RT (untuk RT lock),
-  // atau via filterRt/filterRw staff (lookup KK dari DataWarga + PendudukSementara).
+  // Kejadian: tabel tidak punya kolom RT, jadi difilter via No. KK yang ada di wilayah user.
+  // Cari himpunan KK dari DataWarga + PendudukSementara dengan where yang sama dengan
+  // allPenduduk/allSementara. Ini mencakup: ADMIN/PETUGAS (dengan/ tanpa filter),
+  // KETUA_RW, KEPALA_DUSUN (OR pairs), dan RT (noRt+noRw).
   const kkWilayahSet = new Set<string>();
-  if (Object.keys(wilayahWhere).length > 0 && (wilayahWhere.noRt || wilayahWhere.noRw)) {
+  if (Object.keys(wilayahWhere).length > 0) {
     const [kkTetap, kkSem] = await Promise.all([
-      prisma.dataWarga.findMany({ where: { noRt: wilayahWhere.noRt as string, noRw: wilayahWhere.noRw as string }, select: { noKk: true }, distinct: ["noKk"] }),
-      prisma.pendudukSementara.findMany({ where: { noRt: wilayahWhere.noRt as string, noRw: wilayahWhere.noRw as string }, select: { noKk: true }, distinct: ["noKk"] }),
+      prisma.dataWarga.findMany({ where: wilayahWhere, select: { noKk: true }, distinct: ["noKk"] }),
+      prisma.pendudukSementara.findMany({ where: wilayahWhere, select: { noKk: true }, distinct: ["noKk"] }),
     ]);
     for (const k of [...kkTetap, ...kkSem]) if (k.noKk) kkWilayahSet.add(k.noKk);
   }

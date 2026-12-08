@@ -195,7 +195,7 @@ export default function DataWargaShell({ isStaff, isAdmin = false, canAdd = fals
             <FilterWilayah opsi={opsiWilayah} value={filterWilayah} onChange={setFilterWilayah} />
             {filterWilayah !== 'SEMUA' && (
               <span className='text-[11px] text-muted-foreground'>
-                Menampilkan data RT.{fw.filterRt} RW.{fw.filterRw}
+                {fw.filterRt ? `Menampilkan data RT.${fw.filterRt} RW.${fw.filterRw}` : `Menampilkan data RW.${fw.filterRw}`}
               </span>
             )}
             {statLoading && <span className='text-[11px] text-muted-foreground animate-pulse'>Memuat ulang statistik…</span>}
@@ -210,7 +210,7 @@ export default function DataWargaShell({ isStaff, isAdmin = false, canAdd = fals
                   className='gap-1.5'
                 >
                   <Trash2 className='h-4 w-4' />
-                  Reset Data {filterWilayah !== 'SEMUA' ? `RT.${fw.filterRt}/RW.${fw.filterRw}` : 'Semua'}
+                  Reset Data {filterWilayah !== 'SEMUA' ? (fw.filterRt ? `RT.${fw.filterRt}/RW.${fw.filterRw}` : `RW.${fw.filterRw}`) : 'Semua'}
                 </Button>
               </div>
             )}
@@ -358,7 +358,9 @@ export default function DataWargaShell({ isStaff, isAdmin = false, canAdd = fals
                   <p className='font-semibold text-red-700'>
                     {filterWilayah === 'SEMUA'
                       ? 'PERHATIAN: Anda akan menghapus SEMUA data di SEMUA RT/RW.'
-                      : `PERHATIAN: Anda akan menghapus data milik RT.${fw.filterRt} RW.${fw.filterRw}.`}
+                      : fw.filterRt
+                        ? `PERHATIAN: Anda akan menghapus data milik RT.${fw.filterRt} RW.${fw.filterRw}.`
+                        : `PERHATIAN: Anda akan menghapus data milik RW.${fw.filterRw} (semua RT di RW ini).`}
                   </p>
                   <p>Operasi ini akan menghapus <b>permanen</b> data di 5 tab berikut:</p>
                   <ul className='list-disc pl-5 space-y-0.5 text-xs'>

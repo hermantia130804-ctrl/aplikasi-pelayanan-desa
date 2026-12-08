@@ -7,6 +7,7 @@ import ExcelJS from "exceljs";
 import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "../services/session";
 import { hitungUmur, isWajibKTP } from "../utils/kependudukan";
+import { buildWilayahWhere } from "../utils/wilayah";
 
 const BULAN_NAMES = [
   'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI',
@@ -39,14 +40,10 @@ export async function laporanRTAction(operation: string, payload?: unknown) {
     const p = (payload ?? {}) as { filterRt?: string; filterRw?: string; [k: string]: unknown };
     const filterRt = typeof p.filterRt === "string" ? p.filterRt : undefined;
     const filterRw = typeof p.filterRw === "string" ? p.filterRw : undefined;
-    // Bangun whereWilayah untuk DataWarga & PendudukSementara di generateReportData
-    const whereWilayah: Record<string, unknown> = isStaff
-      ? {}
-      : (me?.noRt && me?.noRw ? { noRt: me.noRt, noRw: me.noRw } : { userId: session.user.userId });
-    if (isStaff) {
-      if (filterRt && filterRt !== "SEMUA") whereWilayah.noRt = String(filterRt);
-      if (filterRw && filterRw !== "SEMUA") whereWilayah.noRw = String(filterRw);
-    }
+    // Bangun whereWilayah untuk DataWarga & PendudukSementara di generateReportData.
+    // Konsisten untuk semua role: ADMIN/PETUGAS bebas; KETUA_RW=RW-nya; KEPALA_DUSUN=dusunnya; RT terkunci.
+    const wil = await buildWilayahWhere(filterRt, filterRw);
+    const whereWilayah: Record<string, unknown> = wil.where;
 
     // ===== GENERATE (port: GET /api/laporan) =====
     if (operation === "generate") {

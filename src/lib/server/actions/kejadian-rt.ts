@@ -5,6 +5,7 @@ import { ApiError } from "next/dist/server/api-utils";
 import status from "http-status";
 import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "../services/session";
+import { buildWilayahWhere } from "../utils/wilayah";
 import { toUpperCase, autoKtpStatus, autoPromoteKepalaKeluarga } from "../utils/kependudukan";
 
 const getSession = async () => {
@@ -97,19 +98,24 @@ export async function kejadianRTAction(operation: string, payload?: unknown) {
     const isStaff = session.user.role === "ADMIN" || session.user.role === "PETUGAS";
     const me = await prisma.user.findUnique({ where: { userId: session.user.userId } });
 
-    // Kunci wilayah untuk Ketua RT (filter berdasarkan noKk milik RT-nya)
+    // Kunci wilayah untuk Ketua RT / KETUA_RW / KEPALA_DUSUN (filter berdasarkan noKk
+    // milik wilayahnya). ADMIN/PETUGAS bebas.
     const kunciWilayah = async (): Promise<Record<string, unknown>> => {
       if (isStaff) return {};
-      if (me?.noRt && me?.noRw) {
-        const [tetap, sem] = await Promise.all([
-          prisma.dataWarga.findMany({ where: { noRt: me.noRt, noRw: me.noRw }, select: { noKk: true }, distinct: ["noKk"] }),
-          prisma.pendudukSementara.findMany({ where: { noRt: me.noRt, noRw: me.noRw }, select: { noKk: true }, distinct: ["noKk"] }),
-        ]);
-        const kkWilayah = new Set<string>();
-        for (const k of [...tetap, ...sem]) if (k.noKk) kkWilayah.add(k.noKk);
-        return { OR: [{ userId: session.user.userId }, { noKk: { in: Array.from(kkWilayah) } }] };
-      }
-      return { userId: session.user.userId };
+      // Bangun where-wilayah konsisten untuk semua role non-staff.
+      const wil = await buildWilayahWhere();
+      const wWilayah = wil.where;
+      // Jika tidak ada key wilayah (mis. fallback userId), kembalikan apa adanya.
+      if (Object.keys(wWilayah).length === 0) return { userId: session.user.userId };
+      // Cari himpunan No. KK di DataWarga + PendudukSementara yang match wilayah user.
+      const [tetap, sem] = await Promise.all([
+        prisma.dataWarga.findMany({ where: wWilayah, select: { noKk: true }, distinct: ["noKk"] }),
+        prisma.pendudukSementara.findMany({ where: wWilayah, select: { noKk: true }, distinct: ["noKk"] }),
+      ]);
+      const kkWilayah = new Set<string>();
+      for (const k of [...tetap, ...sem]) if (k.noKk) kkWilayah.add(k.noKk);
+      // Include own userId supaya kejadian yang ia buat sendiri tetap terlihat.
+      return { OR: [{ userId: session.user.userId }, { noKk: { in: Array.from(kkWilayah) } }] };
     };
 
     const filterWilayahStaff = async (filterRt?: string, filterRw?: string): Promise<Record<string, unknown>> => {

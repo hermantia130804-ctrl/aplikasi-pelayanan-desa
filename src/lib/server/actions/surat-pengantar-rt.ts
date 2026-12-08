@@ -5,6 +5,7 @@ import { ApiError } from "next/dist/server/api-utils";
 import status from "http-status";
 import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "../services/session";
+import { buildWilayahNikLookup } from "../utils/wilayah";
 
 const getSession = async () => {
   const s = await findCurrentSessionService();
@@ -15,38 +16,17 @@ const getSession = async () => {
 export async function suratPengantarRTAction(operation: string, payload?: unknown) {
   try {
     const session = await getSession();
-    const isStaff = session.user.role === "ADMIN" || session.user.role === "PETUGAS";
 
     // ===== LIST (port: GET /api/surat-pengantar) =====
     if (operation === "list") {
       const { filterRt, filterRw } = (payload ?? {}) as { filterRt?: string; filterRw?: string };
-      // Tabel SuratPengantar tidak punya kolom RT/RW. Untuk filter admin, cari NIK di DataWarga
-      // yang cocok dengan RT/RW, lalu batasi surat yang NIK-nya ada di set itu.
-      let data = await prisma.suratPengantar.findMany({
+      // Tabel SuratPengantar tidak punya kolom RT/RW -> filter via NIK lookup ke DataWarga
+      // sesuai wilayah user (ADMIN bebas, RT terkunci, KETUA_RW=RW-nya, KEPALA_DUSUN=dusunnya).
+      const { where } = await buildWilayahNikLookup(filterRt, filterRw);
+      const data = await prisma.suratPengantar.findMany({
+        where,
         orderBy: { createdAt: "desc" },
       });
-      if (filterRt && filterRt !== "SEMUA") {
-        const nikList = await prisma.dataWarga.findMany({
-          where: { noRt: String(filterRt), ...(filterRw && filterRw !== "SEMUA" ? { noRw: String(filterRw) } : {}) },
-          select: { nik: true },
-        });
-        const nikSet = new Set(nikList.map(n => n.nik));
-        data = data.filter(s => nikSet.has(s.nik));
-      }
-      // FIX #2: Non-staff (RT/USER) hanya lihat surat pengantar milik RT-nya sendiri (via NIK lookup)
-      if (!isStaff) {
-        const me = await prisma.user.findUnique({ where: { userId: session.user.userId }, select: { noRt: true, noRw: true } });
-        if (me?.noRt && me?.noRw) {
-          const nikList = await prisma.dataWarga.findMany({
-            where: { noRt: me.noRt, noRw: me.noRw },
-            select: { nik: true },
-          });
-          const nikSet = new Set(nikList.map(n => n.nik));
-          data = data.filter(s => nikSet.has(s.nik));
-        } else {
-          data = []; // RT tanpa wilayah -> tidak lihat apapun
-        }
-      }
       return { status: 200, data };
     }
 
@@ -63,7 +43,6 @@ export async function suratPengantarRTAction(operation: string, payload?: unknow
       // noRt + noRw supaya unik per kombinasi RT/RW.
       //   RT.001/RW.001 -> 101, RT.001/RW.002 -> 102, RT.002/RW.001 -> 201, dst.
       // Tidak ada perubahan schema; hanya cara isi rtId yang berubah.
-      const session = await getSession();
       const me = await prisma.user.findUnique({ where: { userId: session.user.userId }, select: { noRt: true, noRw: true } });
       const parseNum = (v: string | null | undefined): number => {
         const n = parseInt(String(v ?? "").replace(/\D/g, ""), 10);
@@ -129,7 +108,6 @@ export async function suratPengantarRTAction(operation: string, payload?: unknow
     // Tabel SuratPengantar tidak punya kolom RT/RW -> filter admin lewat NIK yang
     // terdaftar di DataWarga pada RT/RW terpilih. Tanpa filter -> hapus SEMUA.
     if (operation === "deleteAll") {
-      const session = await getSession();
       const isStaff = session.user.role === "ADMIN" || session.user.role === "PETUGAS";
       if (!isStaff) throw new ApiError(status.FORBIDDEN, "Hanya Admin/Petugas yang dapat reset data surat pengantar.");
       const { konfirmasi, filterRt, filterRw } = (payload ?? {}) as { konfirmasi?: string; filterRt?: string; filterRw?: string };

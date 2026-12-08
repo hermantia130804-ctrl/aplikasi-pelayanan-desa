@@ -4,6 +4,7 @@ import { ApiError } from "next/dist/server/api-utils";
 import status from "http-status";
 import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "../services/session";
+import { buildWilayahWhere } from "../utils/wilayah";
 
 const getSession = async () => {
   const s = await findCurrentSessionService();
@@ -49,25 +50,17 @@ interface KKData {
 
 export async function kkWargaRTAction(operation: string, payload?: unknown) {
   try {
-    const session = await getSession();
-    const isStaff = session.user.role === "ADMIN" || session.user.role === "PETUGAS";
-    const me = await prisma.user.findUnique({
-      where: { userId: session.user.userId },
-      select: { noRt: true, noRw: true },
-    });
+    // Auth check — throws ApiError(401) jika belum login.
+    await getSession();
 
     const p = (payload ?? {}) as { filterRt?: string; filterRw?: string; q?: string; noKk?: string };
     const filterRt = typeof p.filterRt === "string" ? p.filterRt : undefined;
     const filterRw = typeof p.filterRw === "string" ? p.filterRw : undefined;
 
-    // Filter wilayah: RT lock ke noRt/noRw sendiri, staff bisa filter bebas
-    const whereWilayah: Record<string, unknown> = isStaff
-      ? {}
-      : (me?.noRt && me?.noRw ? { noRt: me.noRt, noRw: me.noRw } : { userId: session.user.userId });
-    if (isStaff) {
-      if (filterRt && filterRt !== "SEMUA") whereWilayah.noRt = String(filterRt);
-      if (filterRw && filterRw !== "SEMUA") whereWilayah.noRw = String(filterRw);
-    }
+    // Gunakan helper konsisten untuk semua role: ADMIN/PETUGAS bebas, RT terkunci,
+    // KETUA_RW=RW-nya, KEPALA_DUSUN=dusunnya.
+    const wil = await buildWilayahWhere(filterRt, filterRw);
+    const whereWilayah = wil.where;
 
     // ===== SEARCH: cari KK unik berdasarkan noKk atau nama kepala keluarga =====
     if (operation === "search") {

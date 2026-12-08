@@ -5,6 +5,8 @@ import { ApiError } from "next/dist/server/api-utils";
 import status from "http-status";
 import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "../services/session";
+import { buildWilayahWhere } from "../utils/wilayah";
+import { toUpperCase } from "../utils/kependudukan";
 
 const getSession = async () => {
   const s = await findCurrentSessionService();
@@ -22,17 +24,9 @@ export async function sembakoRTAction(operation: string, payload?: unknown) {
     // ===== LIST =====
     if (operation === "list") {
       const { filterRt, filterRw } = (payload ?? {}) as { filterRt?: string; filterRw?: string };
-      // ADMIN/PETUGAS: bebas memilih wilayah (kosong = Semua RT/RW). Role lain: TERKUNCI di level server ke wilayah RT-nya.
-      const where: Record<string, unknown> =
-        isStaff
-          ? {}
-          : me?.noRt && me?.noRw
-            ? { noRt: me.noRt, noRw: me.noRw }
-            : { userId: session.user.userId };
-      if (isStaff) {
-        if (filterRt && filterRt !== "SEMUA") where.noRt = String(filterRt);
-        if (filterRw && filterRw !== "SEMUA") where.noRw = String(filterRw);
-      }
+      // ADMIN/PETUGAS bebas; KETUA_RW=RW-nya; KEPALA_DUSUN=dusunnya; RT terkunci.
+      const wil = await buildWilayahWhere(filterRt, filterRw);
+      const where: Record<string, unknown> = { ...wil.where };
       const data = await prisma.penerimaSembako.findMany({ where, orderBy: { namaLengkap: "asc" } });
       return { status: 200, data };
     }
@@ -83,16 +77,9 @@ export async function sembakoRTAction(operation: string, payload?: unknown) {
     if (operation === "deleteAll") {
       const { konfirmasi, filterRt, filterRw } = (payload ?? {}) as { konfirmasi?: string; filterRt?: string; filterRw?: string };
       if (konfirmasi !== "HAPUS") throw new ApiError(status.BAD_REQUEST, "Ketik HAPUS untuk konfirmasi.");
-      const where: Record<string, unknown> =
-        isStaff
-          ? {}
-          : me?.noRt && me?.noRw
-            ? { noRt: me.noRt, noRw: me.noRw }
-            : { userId: session.user.userId };
-      if (isStaff) {
-        if (filterRt && filterRt !== "SEMUA") where.noRt = String(filterRt);
-        if (filterRw && filterRw !== "SEMUA") where.noRw = String(filterRw);
-      }
+      // Hanya staff yang boleh reset semua. RT/KETUA_RW/KEPALA_DUSUN: kunci ke wilayahnya.
+      const wil = await buildWilayahWhere(isStaff ? filterRt : undefined, isStaff ? filterRw : undefined);
+      const where: Record<string, unknown> = { ...wil.where };
       const jumlah = await prisma.penerimaSembako.count({ where });
       await prisma.penerimaSembako.deleteMany({ where });
       revalidatePath("/data-warga");
@@ -155,5 +142,3 @@ export async function sembakoRTAction(operation: string, payload?: unknown) {
     return { status: 500, error: "Terjadi kesalahan pada server." };
   }
 }
-
-import { toUpperCase } from "../utils/kependudukan";

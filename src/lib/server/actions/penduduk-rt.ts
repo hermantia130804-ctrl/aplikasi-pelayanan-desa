@@ -107,18 +107,25 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
       }
       let data = Array.from(map.values()).sort((a, b) => a.noRt.localeCompare(b.noRt) || a.noRw.localeCompare(b.noRw));
 
-      // KETUA_RW: filter hanya RT di RW-nya
+      // KETUA_RW: filter hanya RT di RW-nya (pilih RT spesifik di RW-nya)
       if (isKetuaRW && me?.noRw) {
         data = data.filter(d => d.noRw === me.noRw);
       }
-      // KEPALA_DUSUN: filter hanya RT di dusun-nya (berdasarkan namaDusun akun RT)
+      // KEPALA_DUSUN: filter hanya RW di dusun-nya (distinct RW, noRt dikosongkan supaya
+      // dropdown FilterWilayah menampilkan "RW.X" saja, bukan pasangan RT/RW).
+      // Wilayah dusun ditentukan oleh RT yang punya namaDusun sama dengan KEPALA_DUSUN.
       if (isKepalaDusun && me?.namaDusun) {
         const rtUsers = await prisma.user.findMany({
           where: { role: "RT", namaDusun: me.namaDusun },
-          select: { noRt: true, noRw: true },
+          select: { noRw: true },
         });
-        const dusunPairs = new Set(rtUsers.map(u => `${u.noRt}-${u.noRw}`));
-        data = data.filter(d => dusunPairs.has(`${d.noRt}-${d.noRw}`));
+        const dusunRWs = new Set(rtUsers.map(u => u.noRw).filter(Boolean) as string[]);
+        // Buat entri unik per RW (noRt dikosongkan)
+        const rwMap = new Map<string, { noRt: string; noRw: string }>();
+        for (const rw of dusunRWs) {
+          rwMap.set(rw, { noRt: "", noRw: rw });
+        }
+        data = Array.from(rwMap.values()).sort((a, b) => a.noRw.localeCompare(b.noRw));
       }
 
       return { status: 200, data };
