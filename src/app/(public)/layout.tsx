@@ -7,6 +7,7 @@ import { ScrollToTop } from "@/components/scroll-to-top";
 import { IdleGuard } from "@/components/idle-guard";
 import { LayananDropdown } from "@/components/layanan-dropdown";
 import { CekBansosDialog } from "@/components/cek-bansos-dialog";
+import { SplashScreen } from "@/components/splash-screen";
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
     const session = await findCurrentSessionService();
@@ -21,6 +22,7 @@ export default async function PublicLayout({ children }: { children: React.React
 
     return (
         <div className="flex min-h-screen flex-col bg-background text-foreground">
+            <SplashScreen />
             <ScrollToTop />
             {session?.user ? <IdleGuard /> : null}
             <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-xl">
