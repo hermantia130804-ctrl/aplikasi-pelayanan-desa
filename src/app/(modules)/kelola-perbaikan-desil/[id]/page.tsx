@@ -7,6 +7,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
+import { ZoomableImage } from "@/components/zoomable-image";
+
+// Guard: di server bundle Next, named export `id` dari date-fns/locale bisa rusak
+// (tidak punya .localize) -> format() crash 'preprocessor'. Fix utama ada di next.config
+// (serverExternalPackages date-fns); guard ini sabuk-pengaman.
+const idLocale = id && typeof id === "object" && "localize" in id ? id : undefined;
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +50,7 @@ export default async function KelolaPerbaikanDesilDetailPage({ params }: { param
                         <Badge>{d.statusPermohonan}</Badge>
                     </div>
                     <p className="text-muted-foreground -mt-2 text-sm">
-                        Pemohon: {d.user?.name ?? "-"} ({d.user?.email ?? "-"}) · Diajukan {format(d.createdAt, "dd MMMM yyyy HH:mm", { locale: id })}
+                        Pemohon: {d.user?.name ?? "-"} ({d.user?.email ?? "-"}) · Diajukan {format(d.createdAt, "dd MMMM yyyy HH:mm", { locale: idLocale })}
                     </p>
                     {d.catatan && (
                         <div className="rounded-xl border bg-muted/40 p-4 text-sm">
@@ -113,26 +119,7 @@ export default async function KelolaPerbaikanDesilDetailPage({ params }: { param
                             <>
                                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                                     {urls.map((_, i) => (
-                                        <a key={i} href={`/api/berkas-desil?id=${d.perbaikanDesilId}&i=${i}`} target="_blank" rel="noopener noreferrer">
-                                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                                            <img
-                                                src={`/api/berkas-desil?id=${d.perbaikanDesilId}&i=${i}`}
-                                                alt={`Foto rumah ${i + 1}`}
-                                                className="h-28 w-full rounded-lg border object-cover"
-                                            />
-                                        </a>
-                                    ))}
-                                </div>
-                                <div className="mt-4 flex flex-wrap gap-2">
-                                    {urls.map((_, i) => (
-                                        <a
-                                            key={i}
-                                            href={`/api/berkas-desil?id=${d.perbaikanDesilId}&i=${i}&download=1`}
-                                            download
-                                            className="rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted"
-                                        >
-                                            ⬇ Unduh Foto {i + 1}
-                                        </a>
+                                        <ZoomableImage key={i} src={`/api/berkas-desil?id=${d.perbaikanDesilId}&i=${i}`} alt={`Foto rumah ${i + 1}`} className="h-28 w-full rounded-lg border object-cover" downloadable downloadName={`foto-rumah-${i + 1}.jpg`} />
                                     ))}
                                 </div>
                             </>

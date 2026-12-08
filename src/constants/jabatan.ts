@@ -11,6 +11,8 @@ export const JABATAN_PETUGAS = [
   "Kasi Pemerintahan",
   "Kasi Kesejahteraan",
   "Kasi Pelayanan",
+  "Kepala Desa",
+  "Sekretaris Desa",
   "Global",
 ] as const;
 
@@ -20,5 +22,11 @@ export const TUGAS_JABATAN: Record<string, string[]> = {
   "Kasi Pemerintahan": ["KTP", "KK", "SKL", "SKTM", "SKK", "SKU", "SKD"],
   "Kasi Kesejahteraan": ["Perbaikan Desil", "Cek Status Bansos"],
   "Kasi Pelayanan": [],
+  "Kepala Desa": [],
+  "Sekretaris Desa": [],
   "Global": [],
 };
+
+// Jabatan yang TIDAK menerima notifikasi email (Kepala Desa & Sekretaris Desa)
+export const JABATAN_TANPA_NOTIF = ["Kepala Desa", "Sekretaris Desa"];
+

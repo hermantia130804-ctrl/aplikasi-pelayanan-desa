@@ -18,6 +18,7 @@ export const metadata: Metadata = {
 const statusConfig: Record<string, { label: string; className: string }> = {
     DIAJUKAN: { label: "Menunggu Proses", className: "bg-yellow-100 text-yellow-800 hover:bg-yellow-100" },
     DISETUJUI: { label: "Disetujui", className: "bg-green-100 text-green-800 hover:bg-green-100" },
+    SELESAI: { label: "Selesai", className: "bg-green-100 text-green-800 hover:bg-green-100" },
     DITOLAK: { label: "Ditolak", className: "bg-red-100 text-red-800 hover:bg-red-100" },
 };
 
@@ -30,6 +31,7 @@ const ajukanMenu = [
     { label: "Ajukan SKU", url: "/permohonan-sku-mandiri/tambah" },
     { label: "Ajukan SKD", url: "/permohonan-skd-mandiri/tambah" },
     { label: "Ajukan Perbaikan Desil", url: "/perbaikan-desil/tambah" },
+    { label: "Ajukan Cek Status Bansos", url: "/cek-bansos/tambah" },
 ];
 
 type Item = {
@@ -46,7 +48,7 @@ export default async function PermohonanSayaPage() {
     const session = await findCurrentSessionService();
     if (!session?.user) redirect(PATHS.SIGN_IN);
 
-    const { ktp, skl, sktm, skk, sku, skd, pindah, kk, perbaikanDesil } = await findPermohonanSaya(session.user.userId);
+    const { ktp, skl, sktm, skk, sku, skd, pindah, kk, perbaikanDesil, cekBansos } = await findPermohonanSaya(session.user.userId);
 
     const items: Item[] = [
         ...ktp.map((k) => ({ jenis: "KTP", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan, detailUrl: `/permohonan-ktp-mandiri/${k.permohonanKtpId}` })),
@@ -58,6 +60,7 @@ export default async function PermohonanSayaPage() {
         ...skd.map((k) => ({ jenis: "SKD", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan })),
         ...pindah.map((k) => ({ jenis: "Surat Pindah", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.nama, createdAt: k.createdAt, catatan: k.catatan })),
         ...perbaikanDesil.map((k) => ({ jenis: "Perbaikan Desil", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.namaKk, createdAt: k.createdAt, catatan: k.catatan, detailUrl: `/perbaikan-desil` })),
+        ...cekBansos.map((k) => ({ jenis: "Cek Status Bansos", status: k.statusPermohonan, nomor: k.nomorPermohonan, nama: k.namaKepalaKeluarga, createdAt: k.createdAt, catatan: k.catatan, detailUrl: `/cek-bansos/${k.cekBansosId}` })),
     ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     return (
