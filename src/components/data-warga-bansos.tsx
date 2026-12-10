@@ -4,6 +4,7 @@ import { pendudukRTAction } from "@/lib/server/actions/penduduk-rt";
 import { sementaraRTAction } from "@/lib/server/actions/penduduk-sementara-rt";
 import { pecahFilterWilayah } from '@/components/filter-wilayah';
 import { sembakoRTAction } from "@/lib/server/actions/sembako-rt";
+import { parseMinsosBansosAction } from "@/lib/server/actions/parse-minsos-bansos";
 
 // Shim: apiFetch diadaptasi ke Server Action (penduduk + sementara + sembako)
 async function apiFetch(path: string, init?: { method?: string; body?: any; headers?: Record<string, string> }) {
@@ -132,10 +133,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import {
   Search,
   Shield,
-  ExternalLink,
   Pencil,
   Download,
   ChevronDown,
+  RefreshCw,
   ChevronRight,
   CheckCheck,
   Package,
@@ -236,6 +237,7 @@ export default function PendudukBansosRT({ isAdmin = true, isActive = false, wil
   const [updateBPJS, setUpdateBPJS] = useState('');
   const [updateDesil, setUpdateDesil] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [minsosProcessing, setMinsosProcessing] = useState<string | null>(null); // NIK yang sedang diproses MINSOS
 
   const [dbReady, setDbReady] = useState(false);
 
@@ -367,19 +369,106 @@ const fetchPenduduk = useCallback(async () => {
     setExpandedKK(next);
   };
 
-  // Cek Bansos - copy NIK + open site
+  // Cek Bansos Otomatis via MINSOS — panggil chatbot Kemensos pakai NIK kepala keluarga,
+  // lalu auto-fill kolom desil/bantuan/bpjs untuk kepala + semua anggota KK.
+  // Menggantikan aksi lama yang mengalihkan user ke https://cekbansos.kemensos.go.id.
   const handleCekBansos = async (p: Penduduk) => {
+    // 1. Tentukan NIK kepala keluarga dari KK yang sama.
+    //    Kalau p adalah kepala → pakai p.nik.
+    //    Kalau p adalah anggota → cari kepala di kkGroups untuk KK yang sama.
+    let kepala: Penduduk | undefined;
+    if (p.statusKeluarga === 'KEPALA KELUARGA') {
+      kepala = p;
+    } else {
+      const group = kkGroups.find(g => g.noKK === p.noKK);
+      kepala = group?.kepala ?? undefined;
+    }
+    if (!kepala?.nik) {
+      toast.error('NIK kepala keluarga tidak ditemukan untuk KK ini.');
+      return;
+    }
+    if (!/^\d{16}$/.test(kepala.nik)) {
+      toast.error(`NIK kepala keluarga tidak valid (harus 16 digit): ${kepala.nik}`);
+      return;
+    }
+
+    setMinsosProcessing(kepala.nik);
+    const toastId = 'minsos-' + kepala.nik;
+    toast.loading('Memanggil MINSOS (chatbot Kemensos)...', { id: toastId, duration: 60000 });
+
     try {
-      await navigator.clipboard.writeText(p.nik);
-      toast.success(`NIK ${p.nik} disalin ke clipboard!`, {
-        description: 'Menuju cekbansos.kemensos.go.id...',
-        duration: 2000,
-      });
-      window.open('https://cekbansos.kemensos.go.id/', '_blank');
-    } catch {
-      // Fallback: select text & open
-      toast.success(`NIK: ${p.nik} — silakan salin manual`, { duration: 3000 });
-      window.open('https://cekbansos.kemensos.go.id/', '_blank');
+      // 2. Panggil server action → fetch MINSOS + parse response.
+      const result = await parseMinsosBansosAction(kepala.nik);
+      if (!result.ok || !result.desil && (!result.bantuan || result.bantuan.length === 0)) {
+        toast.dismiss(toastId);
+        toast.error(result.error || 'Gagal memproses MINSOS.', { duration: 8000 });
+        return;
+      }
+
+      const desilValue = result.desil || '';
+      const bantuanValue = result.bantuan || ['TIDAK'];
+      const bpjsValue = result.bpjs || 'TIDAK';
+
+      toast.loading('Mengupdate data bansos ke semua anggota KK...', { id: toastId, duration: 60000 });
+
+      // 3. Update seluruh anggota KK (kepala + anggota) dengan data hasil MINSOS.
+      //    Pola sama dengan handleUpdate: PUT ke /api/penduduk atau /api/penduduk-sementara.
+      const group = kkGroups.find(g => g.noKK === p.noKK);
+      const allMembers: Penduduk[] = [];
+      if (group?.kepala) allMembers.push(group.kepala);
+      if (group?.anggota) allMembers.push(...group.anggota);
+
+      let updatedCount = 0;
+      for (const member of allMembers) {
+        const isSementara = member._isSementara || false;
+        const apiUrl = isSementara ? '/api/penduduk-sementara' : '/api/penduduk';
+
+        // Hitung keterangan (sisipkan desil ke keterangan lama)
+        let keteranganValue = member.keterangan || '';
+        keteranganValue = keteranganValue.replace(/,?\s*DESIL\s*\d+(-\d+)?/gi, '').replace(/^,|,$/g, '').trim();
+        if (desilValue && !isSementara) {
+          keteranganValue = keteranganValue ? `${keteranganValue}, ${desilValue}` : desilValue;
+        }
+
+        const bodyPayload: any = {
+          id: member.id,
+          bantuan: bantuanValue,
+          bpjs: bpjsValue,
+        };
+        if (!isSementara) {
+          bodyPayload.desil = desilValue;
+          bodyPayload.keterangan = keteranganValue || null;
+        }
+
+        try {
+          const res = await apiFetch(apiUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(bodyPayload),
+          });
+          if (res.ok) updatedCount++;
+        } catch (e) {
+          console.error('Update member gagal:', member.nik, e);
+        }
+      }
+
+      toast.dismiss(toastId);
+      const desilStr = desilValue || '(tidak ada)';
+      const bantuanStr = bantuanValue.join(', ');
+      toast.success(
+        `MINSOS selesai — Desil: ${desilStr}, Bantuan: ${bantuanStr}, BPJS: ${bpjsValue}`,
+        { description: `${updatedCount} anggota KK diperbarui.`, duration: 8000 }
+      );
+
+      // 4. Refresh data tabel.
+      fetchPenduduk();
+      window.dispatchEvent(new CustomEvent('sikependudukan-data-changed'));
+    } catch (e) {
+      toast.dismiss(toastId);
+      const msg = e instanceof Error ? e.message : String(e);
+      toast.error('Gagal memproses MINSOS: ' + msg, { duration: 8000 });
+    } finally {
+      setMinsosProcessing(null);
     }
   };
 
@@ -933,15 +1022,10 @@ const data: PenerimaSembako[] = rawSem.map((x) => { const o = x as Record<string
               <Badge className="text-[9px] px-1.5 py-0 bg-amber-100 text-amber-700 hover:bg-amber-100">Tetap + Sementara</Badge>
             </div>
             <div className="flex gap-2 items-center">
-              <a
-                href="https://cekbansos.kemensos.go.id/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 hover:underline"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                cekbansos.kemensos.go.id
-              </a>
+              <span className="inline-flex items-center gap-1.5 text-xs text-blue-600">
+                <RefreshCw className="h-3.5 w-3.5" />
+                Cek MINSOS Otomatis (tombol di tiap KK)
+              </span>
               <Button variant="outline" size="sm" className="text-xs h-7" onClick={handleExportExcel}>
                 <Download className="h-3 w-3 mr-1" /> Export Excel
               </Button>
@@ -1047,6 +1131,7 @@ const data: PenerimaSembako[] = rawSem.map((x) => { const o = x as Record<string
                               renderBantuanBadges={renderBantuanBadges}
                               renderBPJSBadge={renderBPJSBadge}
                               renderDesilBadge={renderDesilBadge}
+                              processingNik={minsosProcessing}
                             />
                           )}
                           {/* Anggota Rows */}
@@ -1062,6 +1147,7 @@ const data: PenerimaSembako[] = rawSem.map((x) => { const o = x as Record<string
                               renderBantuanBadges={renderBantuanBadges}
                               renderBPJSBadge={renderBPJSBadge}
                               renderDesilBadge={renderDesilBadge}
+                              processingNik={minsosProcessing}
                             />
                           ))}
                         </div>
@@ -1694,6 +1780,7 @@ interface PendudukRowProps {
   renderBantuanBadges: (bantuanStr: string) => React.ReactNode;
   renderBPJSBadge: (bpjs: string | null) => React.ReactNode;
   renderDesilBadge: (desil: string | null) => React.ReactNode;
+  processingNik?: string | null;
 }
 
 function PendudukRow({
@@ -1706,6 +1793,7 @@ function PendudukRow({
   renderBantuanBadges,
   renderBPJSBadge,
   renderDesilBadge,
+  processingNik,
 }: PendudukRowProps) {
   let umur = { label: '-' };
   try { umur = hitungUmur(p.tanggalLahir); } catch { /* skip */ }
@@ -1737,11 +1825,12 @@ function PendudukRow({
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 w-7 p-0 text-blue-600 hover:text-blue-800 hover:bg-blue-50"
+              className="h-7 w-7 p-0 text-blue-600 hover:text-blue-800 hover:bg-blue-50 disabled:opacity-50"
               onClick={() => onCekBansos(p)}
-              title="Cek Bansos (salin NIK + buka situs)"
+              disabled={!!processingNik}
+              title={processingNik ? 'Sedang memproses MINSOS...' : 'Cek Bansos Otomatis via MINSOS'}
             >
-              <ExternalLink className="h-3.5 w-3.5" />
+              <RefreshCw className={`h-3.5 w-3.5 ${processingNik ? 'animate-spin' : ''}`} />
             </Button>
             <Button
               size="sm"
@@ -1774,10 +1863,12 @@ function PendudukRow({
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-6 w-6 p-0 text-blue-600"
+                className="h-6 w-6 p-0 text-blue-600 disabled:opacity-50"
                 onClick={() => onCekBansos(p)}
+                disabled={!!processingNik}
+                title={processingNik ? 'Sedang memproses MINSOS...' : 'Cek Bansos Otomatis via MINSOS'}
               >
-                <ExternalLink className="h-3 w-3" />
+                <RefreshCw className={`h-3 w-3 ${processingNik ? 'animate-spin' : ''}`} />
               </Button>
               <Button
                 size="sm"
