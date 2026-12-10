@@ -247,9 +247,34 @@ export default function TabPenduduk({ isAdmin = true, canEdit, isActive = false,
       const nameB = b.kepala?.namaLengkap || '';
       return nameA.localeCompare(nameB, 'id', { sensitivity: 'base' });
     });
-    // Urutkan anggota dalam setiap KK A-Z
+    // Urutkan anggota dalam setiap KK by status priority:
+    //   1) ISTRI / SUAMI
+    //   2) ANAK
+    //   3) MENANTU, CUCU, MERTUA, ORANG TUA, LAINNYA
+    // Tie-breaker: tanggalLahir ascending (yang lebih tua dulu).
+    const statusPriority = (sk: string | undefined | null): number => {
+      const u = String(sk ?? '').toUpperCase();
+      if (u === 'ISTRI' || u === 'SUAMI') return 0;
+      if (u === 'ANAK') return 1;
+      if (u === 'MENANTU') return 2;
+      if (u === 'CUCU') return 3;
+      if (u === 'MERTUA') return 4;
+      if (u === 'ORANG TUA') return 5;
+      return 6; // LAINNYA, FAMILI_LAIN, PEMBANTU, dll
+    };
     for (const group of groups) {
-      group.anggota.sort((a, b) => a.namaLengkap.localeCompare(b.namaLengkap, 'id', { sensitivity: 'base' }));
+      group.anggota.sort((a, b) => {
+        const pa = statusPriority(a.statusKeluarga);
+        const pb = statusPriority(b.statusKeluarga);
+        if (pa !== pb) return pa - pb;
+        // Same status -> sort by tanggalLahir ascending (oldest first).
+        // Untuk anak: kakak tertua dulu sebelum adik.
+        const da = a.tanggalLahir ? new Date(a.tanggalLahir).getTime() : 0;
+        const db = b.tanggalLahir ? new Date(b.tanggalLahir).getTime() : 0;
+        if (da !== db) return da - db;
+        // Fallback: nama A-Z kalau tanggalLahir sama/kosong.
+        return (a.namaLengkap || '').localeCompare(b.namaLengkap || '', 'id', { sensitivity: 'base' });
+      });
     }
     setKKGroups(groups);
   };
