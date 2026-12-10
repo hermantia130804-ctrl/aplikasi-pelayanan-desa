@@ -341,11 +341,15 @@ export default function TabPenduduk({ isAdmin = true, canEdit, isActive = false,
       toast.error('File harus berupa gambar (JPG, PNG, dll)');
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('Ukuran file maksimal 10MB');
+    // Limit file size dinaikkan ke 50 MB (sebelumnya 10 MB).
+    // Setelah upload, gambar akan dikompres otomatis sebelum dikirim ke AI.
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error('Ukuran file maksimal 50MB');
       return;
     }
-    const MAX_DIM = 2560;
+    // Dimensi maksimal dinaikkan ke 4096px (sebelumnya 2560px) supaya
+    // foto KK resolusi tinggi tetap terbaca AI dengan jelas.
+    const MAX_DIM = 4096;
     const img = new Image();
     img.onload = () => {
       let w = img.width, h = img.height;
