@@ -1,6 +1,7 @@
 "use server";
 
 import { findCurrentSessionService } from "../services/session";
+import { createHash } from "node:crypto";
 
 const SYSTEM_PROMPT = `Kamu adalah AI OCR spesialis untuk membaca Kartu Keluarga (KK) Indonesia.
 
@@ -56,15 +57,163 @@ JSON SCHEMA (gunakan field name EXACTLY seperti ini):
 
 KEMBALIKAN HANYA JSON, tanpa markdown, tanpa penjelasan.`;
 
-const MODELS_FALLBACK = ["gemini-flash-lite-latest", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-2.5-flash"];
+// ============================================================
+// OPSI E: Queue + Retry + Cache + Reduce Fallback
+// ============================================================
 
-// Batas ukuran gambar: 20 MB setelah decode — mengikuti limit inline data Gemini API.
-// (Sebelumnya 5 MB, sekarang dinaikkan agar user bebas upload foto KK resolusi tinggi.)
+// (1) Fallback dikurangi dari 6 model -> 2 model supaya hemat quota Gemini.
+//     gemini-flash-lite-latest = model tercepat & termurah (free tier friendly).
+//     gemini-2.5-flash = backup kalau model pertama gagal/sibuk.
+const MODELS_FALLBACK = ["gemini-flash-lite-latest", "gemini-2.5-flash"];
+
+// (2) Batas ukuran gambar: 20 MB (Gemini API inline data limit).
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
-// Base64 memakai ~4/3 x ukuran biner.
 const MAX_BASE64_LEN = Math.ceil(MAX_IMAGE_BYTES * 4 / 3);
-// Rate limit DIHAPUS — user boleh scan KK tanpa batas.
-// (Sebelumnya 10 scan/jam, sekarang unlimited sesuai permintaan user.)
+
+// (3) LIMIT GLOBAL: 1300 scan KK per hari (gabung semua RT/user).
+//     Gemini free tier RPD = 1500 — kita ambil 1300 sebagai buffer aman
+//     untuk retry dan cache miss. Reset tiap hari (key: tanggal lokal).
+const DAILY_LIMIT_GLOBAL = 1300;
+const dailyCounter = new Map<string, number>(); // key: "YYYY-MM-DD" -> jumlah scan hari itu
+
+function todayKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function getDailyCount(): number {
+  return dailyCounter.get(todayKey()) ?? 0;
+}
+function incrementDailyCount(): number {
+  const key = todayKey();
+  const next = (dailyCounter.get(key) ?? 0) + 1;
+  dailyCounter.set(key, next);
+  // Bersihkan entry tanggal lama (jaga memory leak).
+  if (dailyCounter.size > 5) {
+    for (const k of dailyCounter.keys()) {
+      if (k !== key) dailyCounter.delete(k);
+    }
+  }
+  return next;
+}
+
+// (4) CACHE hasil scan per hash gambar — kalau KK sama di-scan ulang,
+//     langsung return cache tanpa panggil Gemini. TTL 24 jam.
+const scanCache = new Map<string, { data: Record<string, unknown>; ts: number }>();
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 jam
+
+function hashImage(base64: string): string {
+  // Hash base64 gambar — pakai SHA-256, ambil 16 hex pertama supaya ringan.
+  return createHash("sha256").update(base64).digest("hex").substring(0, 16);
+}
+
+function getCache(hash: string): Record<string, unknown> | null {
+  const entry = scanCache.get(hash);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > CACHE_TTL_MS) {
+    scanCache.delete(hash);
+    return null;
+  }
+  return entry.data;
+}
+function setCache(hash: string, data: Record<string, unknown>): void {
+  scanCache.set(hash, { data, ts: Date.now() });
+  // Bersihkan entry expired kalau cache sudah besar (> 500 entry).
+  if (scanCache.size > 500) {
+    const now = Date.now();
+    for (const [k, v] of scanCache) {
+      if (now - v.ts > CACHE_TTL_MS) scanCache.delete(k);
+    }
+  }
+}
+
+// (5) QUEUE: serialize request ke Gemini supaya max 14 per menit (RPM=15 ada buffer).
+//     Pakai promise chain pattern — request masuk antrian, diproses berurutan
+//     dengan jeda minimal 4,3 detik antar call (60s / 14 ≈ 4,3s).
+const MIN_INTERVAL_MS = 4300; // 14 RPM
+let lastGeminiCallTs = 0;
+let queueChain: Promise<unknown> = Promise.resolve();
+
+async function withQueue<T>(fn: () => Promise<T>): Promise<T> {
+  const prev = queueChain;
+  let resolveFn!: (v: T) => void;
+  let rejectFn!: (e: unknown) => void;
+  const myPromise = new Promise<T>((res, rej) => {
+    resolveFn = res;
+    rejectFn = rej;
+  });
+  queueChain = prev.then(async () => {
+    // Hitung jeda sejak call terakhir
+    const now = Date.now();
+    const wait = Math.max(0, lastGeminiCallTs + MIN_INTERVAL_MS - now);
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    lastGeminiCallTs = Date.now();
+    try {
+      const result = await fn();
+      resolveFn(result);
+    } catch (e) {
+      rejectFn(e);
+    }
+  });
+  return myPromise;
+}
+
+// (6) RETRY dengan backoff: kalau dapat HTTP 429 (quota) atau 503 (overload),
+//     tunggu 2 detik lalu retry, maks 2 retry. Return null kalau semua gagal.
+async function callGeminiWithRetry(
+  apiKey: string,
+  model: string,
+  systemPrompt: string,
+  base64: string,
+  mimeType: string,
+): Promise<{ candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> } | null> {
+  const MAX_RETRIES = 2;
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [
+              { text: "Baca Kartu Keluarga ini dengan teliti. Kembalikan JSON saja." },
+              { inlineData: { mimeType, data: base64 } },
+            ]}],
+            generationConfig: { temperature: 0.05, thinkingConfig: { thinkingBudget: 1024 } },
+          }),
+          signal: AbortSignal.timeout(50000),
+        }
+      );
+      if (res.ok) {
+        return await res.json();
+      }
+      // 429 = quota exceeded, 503 = service unavailable — bisa retry
+      const errText = `${res.status}: ${(await res.text()).substring(0, 100)}`;
+      console.error(`GEMINI [${model}] attempt ${attempt + 1} gagal: ${errText}`);
+      if ((res.status === 429 || res.status === 503) && attempt < MAX_RETRIES) {
+        const backoffMs = 2000 * (attempt + 1); // 2s, 4s
+        await new Promise(r => setTimeout(r, backoffMs));
+        continue;
+      }
+      // Status lain (400, 404, dll) -> coba model berikutnya, tidak retry
+      return null;
+    } catch (e) {
+      const errText = e instanceof Error ? e.message : String(e);
+      console.error(`GEMINI [${model}] attempt ${attempt + 1} error: ${errText}`);
+      if (attempt < MAX_RETRIES) {
+        await new Promise(r => setTimeout(r, 2000));
+        continue;
+      }
+      return null;
+    }
+  }
+  return null;
+}
+
+// ============================================================
+// MAIN ACTION
+// ============================================================
 
 export async function scanKKAction(imageDataUrl: string) {
   try {
@@ -80,50 +229,66 @@ export async function scanKKAction(imageDataUrl: string) {
       return { ok: false, error: "Gambar tidak valid." };
     }
 
-    // Size limit: tolak gambar melebihi MAX_IMAGE_BYTES (Gemini API limit).
+    // Size limit: tolak gambar melebihi MAX_IMAGE_BYTES.
     const commaIdx = imageDataUrl.indexOf(",");
     const base64 = commaIdx >= 0 ? imageDataUrl.slice(commaIdx + 1) : "";
     if (base64.length > MAX_BASE64_LEN) {
       return { ok: false, error: `Ukuran gambar melebihi ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)} MB. Kompres dulu lalu coba lagi.` };
     }
 
+    // (CACHE) Cek cache dulu — kalau KK sama pernah di-scan, return hasil tanpa panggil Gemini.
+    const imgHash = hashImage(base64);
+    const cached = getCache(imgHash);
+    if (cached) {
+      console.log(`SCAN KK cache hit (hash=${imgHash}) — skip Gemini call`);
+      return { ok: true, data: cached, cached: true };
+    }
+
+    // (DAILY LIMIT GLOBAL) Cek quota harian (gabung semua user).
+    const todayCount = getDailyCount();
+    if (todayCount >= DAILY_LIMIT_GLOBAL) {
+      const resetHour = "14:00 WIB"; // +/- midnight Pacific
+      return {
+        ok: false,
+        error: `Batas scan KK harian tercapai (${DAILY_LIMIT_GLOBAL} KK/hari untuk seluruh desa). Quota Gemini akan reset sekitar ${resetHour}. Coba lagi besok.`,
+      };
+    }
+
+    // Increment counter SEBELUM call Gemini — supaya kalau banyak user request
+    // bersamaan, hanya DAILY_LIMIT_GLOBAL pertama yang diproses, sisanya ditolak.
+    const mySlot = incrementDailyCount();
+    if (mySlot > DAILY_LIMIT_GLOBAL) {
+      // Race condition: ada user lain yang dapat slot terakhir lebih dulu.
+      return {
+        ok: false,
+        error: `Batas scan KK harian tercapai (${DAILY_LIMIT_GLOBAL} KK/hari untuk seluruh desa). Coba lagi besok.`,
+      };
+    }
+
     const meta = imageDataUrl.slice(0, commaIdx);
     const mimeType = meta.match(/data:(image\/[\w.]+);/)?.[1] ?? "image/jpeg";
 
-    let lastErrText = "";
+    // (QUEUE + RETRY + FALLBACK) Panggil Gemini lewat queue + retry.
     let result: { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> } | null = null;
     let modelTerpakai = "";
+    let lastErrText = "";
 
     for (const model of MODELS_FALLBACK) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-              contents: [{ role: "user", parts: [
-                { text: "Baca Kartu Keluarga ini dengan teliti. Kembalikan JSON saja." },
-                { inlineData: { mimeType, data: base64 } },
-              ]}],
-              generationConfig: { temperature: 0.05, thinkingConfig: { thinkingBudget: 1024 } },
-            }),
-            signal: AbortSignal.timeout(50000),
-          }
-        );
-        if (res.ok) { result = await res.json(); modelTerpakai = model; break; }
-        lastErrText = `${res.status}: ${(await res.text()).substring(0, 100)}`;
-        console.error(`GEMINI [${model}] gagal: ${lastErrText}`);
-      } catch (e) {
-        lastErrText = e instanceof Error ? e.message : String(e);
-        console.error(`GEMINI [${model}] error: ${lastErrText}`);
+      const r = await withQueue(() => callGeminiWithRetry(apiKey, model, SYSTEM_PROMPT, base64, mimeType));
+      if (r) {
+        result = r;
+        modelTerpakai = model;
+        break;
       }
+      lastErrText = `model ${model} gagal setelah retry`;
     }
 
     if (!result) {
-      console.error("GEMINI ERROR (semua model):", lastErrText);
-      return { ok: false, error: "AI sedang sibuk. Coba lagi beberapa saat." };
+      console.error("GEMINI ERROR (semua model + retry):", lastErrText);
+      return {
+        ok: false,
+        error: "AI sedang sibuk atau quota harian Gemini habis. Coba lagi beberapa saat.",
+      };
     }
     console.log("GEMINI model terpakai:", modelTerpakai);
 
@@ -175,6 +340,10 @@ export async function scanKKAction(imageDataUrl: string) {
       console.error("GEMINI data kosong. Raw:", text.substring(0, 500));
       return { ok: false, error: "AI membaca tetapi data kosong. Coba foto lebih jelas/tegak lurus." };
     }
+
+    // (CACHE) Simpan hasil sukses ke cache — kalau KK sama di-scan ulang, return cache.
+    setCache(imgHash, parsed);
+
     return { ok: true, data: parsed };
   } catch (error) {
     console.error("ERROR ASLI (scanKK):", error);
@@ -182,3 +351,15 @@ export async function scanKKAction(imageDataUrl: string) {
   }
 }
 
+// ============================================================
+// Helper untuk monitoring (opsional, untuk admin lihat status quota)
+// ============================================================
+export async function getScanQuotaInfo() {
+  return {
+    dailyCount: getDailyCount(),
+    dailyLimit: DAILY_LIMIT_GLOBAL,
+    cacheSize: scanCache.size,
+    remaining: Math.max(0, DAILY_LIMIT_GLOBAL - getDailyCount()),
+    date: todayKey(),
+  };
+}
