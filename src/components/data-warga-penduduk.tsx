@@ -7,7 +7,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { FotoKepalaKeluarga } from '@/components/foto-kepala-keluarga';
+import { FotoKepalaKeluarga as _FotoKepalaKeluargaDisabled } from '@/components/foto-kepala-keluarga';
+// Foto kepala keluarga dihapus dari UI (fitur disabled). Import dipertahankan sebagai noop
+// supaya tidak ada lint error; komponen tidak dirender lagi. Lihat catatan di groupByKK.
+void _FotoKepalaKeluargaDisabled;
 import {
   Dialog,
   DialogContent,
@@ -1289,17 +1292,8 @@ export default function TabPenduduk({ isAdmin = true, canEdit, isActive = false,
                       ) : (
                         <ChevronRight className="h-4 w-4 text-emerald-600 shrink-0" />
                       )}
-                      {group.kepala && (
-                        <FotoKepalaKeluarga
-                          recordId={group.kepala.dataWargaId}
-                          fotoUrl={group.kepala.fotoKk}
-                          namaKepala={group.kepala.namaLengkap}
-                          canEdit={bolehEdit}
-                          onUpdated={() => fetchPenduduk()}
-                          size={40}
-                          source="penduduk"
-                        />
-                      )}
+                      {/* Foto kepala keluarga dihapus dari UI — fitur disabled supaya Vercel Blob storage tidak penuh. */}
+                      {/* Foto KTP/KK tetap ada di menu Penduduk Sementara (pakai base64 di DB, bukan Vercel Blob). */}
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm truncate">{group.kepala?.namaLengkap || '-'}</p>
                         <p className="text-[11px] text-muted-foreground">KK: {group.noKk}</p>

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "../services/session";
 import { toUpperCase, validateNIK, validateNoKK } from "../utils/kependudukan";
 import { buildWilayahWhere } from "../utils/wilayah";
+import { deleteFotoBlobIfVercel, deleteFotoBlobsIfVercel } from "../utils/blob-cleanup";
 import * as XLSX from "xlsx";
 
 const getSession = async () => {
@@ -135,6 +136,11 @@ export async function sementaraRTAction(operation: string, payload?: unknown) {
       if (!existing) throw new ApiError(status.NOT_FOUND, "Data tidak ditemukan.");
       const bolehKelola = isStaff || existing.userId === session.user.userId || (!!me?.noRt && !!me?.noRw && existing.noRt === me.noRt && existing.noRw === me.noRw);
       if (!bolehKelola) throw new ApiError(status.FORBIDDEN, "Akses ditolak.");
+      // Cascade: hapus foto kepala keluarga (fotoKk) dari Vercel Blob sebelum record dihapus.
+      // Catatan: fotoKtpKk & fotoKartuKk adalah base64 di DB — ikut terhapus otomatis saat row dihapus.
+      if (existing.fotoKk) {
+        await deleteFotoBlobIfVercel(existing.fotoKk);
+      }
       await prisma.pendudukSementara.delete({ where: { pendudukSementaraId: String(id) } });
       revalidatePath("/data-warga");
       // Revalidate beranda (dashboard + public) supaya statistik langsung update tanpa manual refresh
@@ -150,13 +156,20 @@ export async function sementaraRTAction(operation: string, payload?: unknown) {
       // Hanya staff yang boleh reset semua. RT/KETUA_RW/KEPALA_DUSUN: kunci ke wilayahnya.
       const wil = await buildWilayahWhere(isStaff ? filterRt : undefined, isStaff ? filterRw : undefined);
       const where: Record<string, unknown> = { ...wil.where };
+      // Cascade: ambil semua URL foto Kepala Keluarga (fotoKk) yang akan dihapus, lalu hapus blob-nya
+      // dari Vercel SEBELUM deleteMany DB. fotoKtpKk & fotoKartuKk adalah base64 — ikut terhapus otomatis.
+      const fotoRecords = await prisma.pendudukSementara.findMany({ where, select: { fotoKk: true } });
+      const fotoUrls = fotoRecords.map(r => r.fotoKk).filter(Boolean) as string[];
+      if (fotoUrls.length > 0) {
+        await deleteFotoBlobsIfVercel(fotoUrls);
+      }
       const jumlah = await prisma.pendudukSementara.count({ where });
       await prisma.pendudukSementara.deleteMany({ where });
       revalidatePath("/data-warga");
       // Revalidate beranda (dashboard + public) supaya statistik langsung update tanpa manual refresh
       revalidatePath("/dashboard");
       revalidatePath("/");
-      return { status: 200, message: `Seluruh data penduduk sementara berhasil dihapus (${jumlah} orang)`, jumlah };
+      return { status: 200, message: `Seluruh data penduduk sementara berhasil dihapus (${jumlah} orang, ${fotoUrls.length} foto dibersihkan dari Vercel)`, jumlah };
     }
 
     // ===== IMPORT EXCEL (v2: header dua tingkat, KONTRAN->KONTRAK, alamat asal dari keterangan) =====
@@ -297,6 +310,10 @@ export async function sementaraRTAction(operation: string, payload?: unknown) {
       if (!existing) throw new ApiError(status.NOT_FOUND, "Data tidak ditemukan.");
       const bolehKelola = isStaff || existing.userId === session.user.userId || (!!me?.noRt && !!me?.noRw && existing.noRt === me.noRt && existing.noRw === me.noRw);
       if (!bolehKelola) throw new ApiError(status.FORBIDDEN, "Akses ditolak.");
+      // Cascade: kalau foto lama diganti/dihapus, hapus blob lama dari Vercel supaya storage tidak penuh.
+      if (existing.fotoKk && existing.fotoKk !== fotoKk) {
+        await deleteFotoBlobIfVercel(existing.fotoKk);
+      }
       await prisma.pendudukSementara.update({
         where: { pendudukSementaraId: id },
         data: { fotoKk: fotoKk || null },

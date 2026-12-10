@@ -6,6 +6,7 @@ import status from "http-status";
 import { prisma } from "@/lib/prisma";
 import { findCurrentSessionService } from "../services/session";
 import { toUpperCase, validateNIK, validateNoKK, autoKtpStatus, autoPromoteKepalaKeluarga, urutkanAnggotaKK } from "../utils/kependudukan";
+import { deleteFotoBlobIfVercel, deleteFotoBlobsIfVercel } from "../utils/blob-cleanup";
 import * as XLSX from "xlsx";
 
 type Detail = { nomor?: string; nama?: string; alasan?: string; pengaju?: string };
@@ -256,6 +257,11 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
       const isKK = (existing.statusKeluarga || "").toUpperCase() === "KEPALA KELUARGA";
       const noKkForPromote = isKK ? existing.noKk : null;
 
+      // Cascade: hapus foto kepala keluarga dari Vercel Blob sebelum record dihapus.
+      if (existing.fotoKk) {
+        await deleteFotoBlobIfVercel(existing.fotoKk);
+      }
+
       await prisma.dataWarga.delete({ where: { dataWargaId: id } });
 
       // Auto-promote: jika KK dihapus, istri/anak otomatis jadi KK
@@ -321,6 +327,13 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
         if (filterRt && filterRt !== "SEMUA") where.noRt = String(filterRt);
         if (filterRw && filterRw !== "SEMUA") where.noRw = String(filterRw);
       }
+      // Cascade: ambil semua URL foto Kepala Keluarga yang akan dihapus, lalu hapus blob-nya
+      // dari Vercel SEBELUM deleteMany DB. Supaya storage Vercel tidak penuh.
+      const fotoRecords = await prisma.dataWarga.findMany({ where, select: { fotoKk: true } });
+      const fotoUrls = fotoRecords.map(r => r.fotoKk).filter(Boolean) as string[];
+      if (fotoUrls.length > 0) {
+        await deleteFotoBlobsIfVercel(fotoUrls);
+      }
       const jumlah = await prisma.dataWarga.count({ where });
       await prisma.dataWarga.deleteMany({ where });
       revalidatePath("/data-warga");
@@ -328,7 +341,7 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
       revalidatePath("/dashboard");
       revalidatePath("/");
       revalidatePath("/kelola-data-warga");
-      return { status: 200, message: `Seluruh data berhasil dihapus (${jumlah} warga)`, jumlah };
+      return { status: 200, message: `Seluruh data berhasil dihapus (${jumlah} warga, ${fotoUrls.length} foto dibersihkan dari Vercel)`, jumlah };
     }
 
     // ===== IMPORT EXCEL v2 (carry-forward KK, tanggal YYYY-first, laporan lengkap) =====
@@ -494,6 +507,10 @@ export async function pendudukRTAction(operation: string, payload?: unknown) {
       if (!existing) throw new ApiError(status.NOT_FOUND, "Data tidak ditemukan.");
       const bolehKelola = isStaff || existing.userId === session.user.userId || (!!me?.noRt && !!me?.noRw && existing.noRt === me.noRt && existing.noRw === me.noRw);
       if (!bolehKelola) throw new ApiError(status.FORBIDDEN, "Akses ditolak.");
+      // Cascade: kalau foto lama diganti/dihapus, hapus blob lama dari Vercel supaya storage tidak penuh.
+      if (existing.fotoKk && existing.fotoKk !== fotoKk) {
+        await deleteFotoBlobIfVercel(existing.fotoKk);
+      }
       await prisma.dataWarga.update({
         where: { dataWargaId: id },
         data: { fotoKk: fotoKk || null },
