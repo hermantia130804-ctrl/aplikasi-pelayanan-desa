@@ -1,19 +1,23 @@
 /**
  * Test parser MINSOS — verifikasi ekstraksi desil/bantuan/bpjs dari text response.
+ * Versi lengkap dengan banyak format MINSOS response yang mungkin.
  * Jalankan: node scripts/test-minsos-parser.cjs
  */
 
-// Salin parseMinsosText dari src/lib/server/utils/parse-minsos.ts
 function parseMinsosText(text) {
+  // ===== Desil =====
   let desil = "";
-  const desilMatch = text.match(/desil\s*:?\s*(\d{1,2})/i);
+  const desilMatch = text.match(/desil[^0-9]{0,40}(\d{1,2})/i);
   if (desilMatch) {
     const num = parseInt(desilMatch[1], 10);
     if (num >= 1 && num <= 5) {
       desil = `DESIL ${num}`;
-    } else if (num >= 6) {
+    } else if (num >= 6 && num <= 10) {
       desil = "DESIL 6-10";
     }
+  }
+  if (!desil && /desil\s*6\s*[-–\/]?\s*10/i.test(text)) {
+    desil = "DESIL 6-10";
   }
 
   const bantuan = [];
@@ -37,80 +41,130 @@ function assert(cond, label) {
   else { fail++; console.log(`FAIL: ${label}`); }
 }
 
-// Test 1: response dengan BPNT + Sembako + Desil 3 + PBI
-const r1 = parseMinsosText(`
-  Berdasarkan data Kemensos, NIK 1234567890123456 terdaftar:
-  - Desil: 3
-  - Bantuan: BPNT (Sembako)
-  - BPJS: PBI (Peserta Penerima)
-`);
-assert(r1.desil === "DESIL 3", `Test 1 Desil = "DESIL 3" (got "${r1.desil}")`);
-assert(r1.bantuan.includes("BPNT") && !r1.bantuan.includes("PKH"), `Test 1 Bantuan contains BPNT only (got ${JSON.stringify(r1.bantuan)})`);
-assert(r1.bpjs === "PBI", `Test 1 BPJS = "PBI" (got "${r1.bpjs}")`);
+// ============ Format desil yang mungkin di MINSOS response ============
 
-// Test 2: response dengan PKH saja
-const r2 = parseMinsosText(`
-  NIK ini menerima PKH (Program Keluarga Harapan).
-  Desil: 1
-`);
-assert(r2.desil === "DESIL 1", `Test 2 Desil = "DESIL 1" (got "${r2.desil}")`);
-assert(r2.bantuan.includes("PKH"), `Test 2 Bantuan contains PKH (got ${JSON.stringify(r2.bantuan)})`);
-assert(r2.bpjs === "TIDAK", `Test 2 BPJS = "TIDAK" (got "${r2.bpjs}")`);
+// Test 1: "Desil: 3" (format colon)
+assert(parseMinsosText("Desil: 3, BPNT, PBI").desil === "DESIL 3",
+  `Test 1 "Desil: 3" (got "${parseMinsosText("Desil: 3, BPNT, PBI").desil}")`);
 
-// Test 3: BPNT + PKH (multiple bantuan)
-const r3 = parseMinsosText(`
-  Peserta BPNT dan PKH. Desil 2.
-`);
-assert(r3.desil === "DESIL 2", `Test 3 Desil = "DESIL 2" (got "${r3.desil}")`);
-assert(r3.bantuan.length === 2 && r3.bantuan.includes("BPNT") && r3.bantuan.includes("PKH"),
-  `Test 3 Bantuan = [BPNT, PKH] (got ${JSON.stringify(r3.bantuan)})`);
+// Test 2: "Desil 3" (tanpa colon)
+assert(parseMinsosText("Desil 3, BPNT").desil === "DESIL 3",
+  `Test 2 "Desil 3"`);
 
-// Test 4: Desil 7 (>= 6, harus jadi DESIL 6-10)
-const r4 = parseMinsosText(`Desil: 7`);
-assert(r4.desil === "DESIL 6-10", `Test 4 Desil 7 → "DESIL 6-10" (got "${r4.desil}")`);
+// Test 3: "desil Anda adalah 3" (ada text di antara)
+assert(parseMinsosText("Saat ini desil Anda adalah 3 dan menerima BPNT").desil === "DESIL 3",
+  `Test 3 "desil Anda adalah 3"`);
 
-// Test 5: Desil 10 (maximum)
-const r5 = parseMinsosText(`Desil: 10`);
-assert(r5.desil === "DESIL 6-10", `Test 5 Desil 10 → "DESIL 6-10" (got "${r5.desil}")`);
+// Test 4: "status desil saat ini 3"
+assert(parseMinsosText("Status desil saat ini 3").desil === "DESIL 3",
+  `Test 4 "status desil saat ini 3"`);
 
-// Test 6: Tidak ada desil di text
-const r6 = parseMinsosText(`Tidak ada info desil. BPNT saja.`);
-assert(r6.desil === "", `Test 6 No desil → "" (got "${r6.desil}")`);
-assert(r6.bantuan.includes("BPNT"), `Test 6 Bantuan contains BPNT (got ${JSON.stringify(r6.bantuan)})`);
+// Test 5: "terdaftar di desil 3"
+assert(parseMinsosText("Anda terdaftar di desil 3").desil === "DESIL 3",
+  `Test 5 "terdaftar di desil 3"`);
 
-// Test 7: Tidak ada bantuan sama sekali
-const r7 = parseMinsosText(`NIK tidak terdaftar bantuan apapun. Desil 5.`);
-assert(r7.desil === "DESIL 5", `Test 7 Desil = "DESIL 5" (got "${r7.desil}")`);
-assert(r7.bantuan.length === 1 && r7.bantuan[0] === "TIDAK",
-  `Test 7 Bantuan = ["TIDAK"] (got ${JSON.stringify(r7.bantuan)})`);
+// Test 6: "desil ke-3" (ada "ke-" di antara)
+assert(parseMinsosText("Peserta desil ke-3").desil === "DESIL 3",
+  `Test 6 "desil ke-3"`);
 
-// Test 8: BLT bantuan
-const r8 = parseMinsosText(`Menerima BLT BBM. Desil 4.`);
-assert(r8.bantuan.includes("BLT"), `Test 8 Bantuan contains BLT (got ${JSON.stringify(r8.bantuan)})`);
-assert(r8.desil === "DESIL 4", `Test 8 Desil = "DESIL 4" (got "${r8.desil}")`);
+// Test 7: "Desil: 1"
+assert(parseMinsosText("Desil: 1, PKH").desil === "DESIL 1",
+  `Test 7 "Desil: 1"`);
 
-// Test 9: BPJS Mandiri
-const r9 = parseMinsosText(`BPJS Mandiri. Tidak ada bantuan.`);
-assert(r9.bpjs === "MANDIRI", `Test 9 BPJS = "MANDIRI" (got "${r9.bpjs}")`);
+// Test 8: Desil 5 (maximum for single desil)
+assert(parseMinsosText("Desil: 5").desil === "DESIL 5",
+  `Test 8 "Desil: 5"`);
 
-// Test 10: BPJS Ketenagakerjaan
-const r10 = parseMinsosText(`BPJS Ketenagakerjaan aktif.`);
-assert(r10.bpjs === "KETENAGAKERJAAN", `Test 10 BPJS = "KETENAGAKERJAAN" (got "${r10.bpjs}")`);
+// Test 9: Desil 6 (>= 6 → DESIL 6-10)
+assert(parseMinsosText("Desil: 6").desil === "DESIL 6-10",
+  `Test 9 "Desil: 6"`);
 
-// Test 11: text kosong
-const r11 = parseMinsosText("");
-assert(r11.desil === "" && r11.bantuan.length === 1 && r11.bantuan[0] === "TIDAK" && r11.bpjs === "TIDAK",
-  `Test 11 Empty text → desil="", bantuan=["TIDAK"], bpjs="TIDAK" (got ${JSON.stringify(r11)})`);
+// Test 10: Desil 7
+assert(parseMinsosText("Desil: 7").desil === "DESIL 6-10",
+  `Test 10 "Desil: 7"`);
 
-// Test 12: format "Desil: 3" dengan colon
-const r12 = parseMinsosText(`Desil: 3, BPNT, PBI`);
-assert(r12.desil === "DESIL 3", `Test 12 "Desil: 3" format dengan colon (got "${r12.desil}")`);
+// Test 11: Desil 10
+assert(parseMinsosText("Desil: 10").desil === "DESIL 6-10",
+  `Test 11 "Desil: 10"`);
 
-// Test 13: case insensitive
-const r13 = parseMinsosText(`DESIL: 2, pkh, bpjs pbi`);
-assert(r13.desil === "DESIL 2", `Test 13 Case insensitive desil (got "${r13.desil}")`);
-assert(r13.bantuan.includes("PKH"), `Test 13 Case insensitive PKH (got ${JSON.stringify(r13.bantuan)})`);
-assert(r13.bpjs === "PBI", `Test 13 Case insensitive PBI (got "${r13.bpjs}")`);
+// Test 12: "desil 6-10" eksplisit
+assert(parseMinsosText("Peserta desil 6-10").desil === "DESIL 6-10",
+  `Test 12 "desil 6-10" eksplisit`);
+
+// Test 13: "desil 6 s/d 10"
+assert(parseMinsosText("desil 6 s/d 10").desil === "DESIL 6-10",
+  `Test 13 "desil 6 s/d 10"`);
+
+// Test 14: Tidak ada desil di text
+assert(parseMinsosText("Tidak ada info desil. BPNT saja.").desil === "",
+  `Test 14 no desil → ""`);
+
+// Test 15: Case insensitive "DESIL: 2"
+assert(parseMinsosText("DESIL: 2, pkh").desil === "DESIL 2",
+  `Test 15 case insensitive "DESIL: 2"`);
+
+// ============ Bantuan & BPJS tests ============
+
+// Test 16: BPNT + Sembako
+const r16 = parseMinsosText("Menerima BPNT (Sembako), Desil 3, BPJS PBI");
+assert(r16.desil === "DESIL 3" && r16.bantuan.includes("BPNT") && r16.bpjs === "PBI",
+  `Test 16 BPNT+Sembako+PBI`);
+
+// Test 17: PKH
+const r17 = parseMinsosText("PKH (Program Keluarga Harapan), Desil 1");
+assert(r17.bantuan.includes("PKH") && r17.desil === "DESIL 1",
+  `Test 17 PKH`);
+
+// Test 18: Multiple bantuan (BPNT + PKH)
+const r18 = parseMinsosText("Menerima BPNT dan PKH. Desil 2.");
+assert(r18.bantuan.length === 2 && r18.bantuan.includes("BPNT") && r18.bantuan.includes("PKH"),
+  `Test 18 BPNT + PKH multiple`);
+
+// Test 19: BLT
+const r19 = parseMinsosText("BLT BBM. Desil 4.");
+assert(r19.bantuan.includes("BLT"),
+  `Test 19 BLT`);
+
+// Test 20: BPJS Mandiri
+assert(parseMinsosText("BPJS Mandiri").bpjs === "MANDIRI",
+  `Test 20 BPJS Mandiri`);
+
+// Test 21: BPJS Ketenagakerjaan
+assert(parseMinsosText("BPJS Ketenagakerjaan aktif").bpjs === "KETENAGAKERJAAN",
+  `Test 21 BPJS Ketenagakerjaan`);
+
+// Test 22: No bantuan
+const r22 = parseMinsosText("NIK tidak terdaftar bantuan. Desil 5.");
+assert(r22.bantuan.length === 1 && r22.bantuan[0] === "TIDAK",
+  `Test 22 no bantuan → ["TIDAK"]`);
+
+// Test 23: Empty text
+const r23 = parseMinsosText("");
+assert(r23.desil === "" && r23.bantuan.length === 1 && r23.bantuan[0] === "TIDAK" && r23.bpjs === "TIDAK",
+  `Test 23 empty text`);
+
+// ============ Realistic MINSOS response samples ============
+
+// Test 24: Sample response format 1
+const sample1 = `Berdasarkan data Kemensos, NIK 3201234567890001:
+- Desil: 3
+- Bantuan: BPNT (Sembako), PKH
+- BPJS: PBI`;
+const r24 = parseMinsosText(sample1);
+assert(r24.desil === "DESIL 3" && r24.bantuan.includes("BPNT") && r24.bantuan.includes("PKH") && r24.bpjs === "PBI",
+  `Test 24 realistic sample 1`);
+
+// Test 25: Sample response format 2 (natural language)
+const sample2 = `Berdasarkan data kami, Anda saat ini terdaftar pada desil 3 dan menerima bantuan BPNT (sembako). Anda juga terdaftar sebagai peserta BPJS PBI.`;
+const r25 = parseMinsosText(sample2);
+assert(r25.desil === "DESIL 3" && r25.bantuan.includes("BPNT") && r25.bpjs === "PBI",
+  `Test 25 natural language sample 2`);
+
+// Test 26: Sample response format 3 (Tidak ada bantuan)
+const sample3 = `Berdasarkan data kami, NIK 3201234567890001 saat ini terdaftar pada desil 7 namun tidak menerima bantuan sosial apapun. Tidak terdaftar BPJS.`;
+const r26 = parseMinsosText(sample3);
+assert(r26.desil === "DESIL 6-10" && r26.bantuan[0] === "TIDAK" && r26.bpjs === "TIDAK",
+  `Test 26 no bantuan, desil 7`);
 
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail > 0 ? 1 : 0);

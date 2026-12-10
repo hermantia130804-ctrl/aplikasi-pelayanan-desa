@@ -17,16 +17,23 @@ export function parseMinsosText(text: string): {
   bpjs: string;
 } {
   // ===== Desil =====
-  // Cari pola "desil X" atau "desil: X" di mana X = 1-10.
+  // Cari pola "desil ... X" di mana X = 1-10. Flexible: izinkan hingga 40 karakter
+  // non-digit antara "desil" dan angka, supaya bisa tangkap:
+  //   "Desil 3", "Desil: 3", "Desil Anda adalah 3", "Status desil saat ini 3",
+  //   "desil ke-3", "Anda terdaftar di desil 3", "saat ini desil Anda 3", dll.
   let desil = "";
-  const desilMatch = text.match(/desil\s*:?\s*(\d{1,2})/i);
+  const desilMatch = text.match(/desil[^0-9]{0,40}(\d{1,2})/i);
   if (desilMatch) {
     const num = parseInt(desilMatch[1], 10);
     if (num >= 1 && num <= 5) {
       desil = `DESIL ${num}`;
-    } else if (num >= 6) {
+    } else if (num >= 6 && num <= 10) {
       desil = "DESIL 6-10";
     }
+  }
+  // Fallback: kalau text menyebut "desil 6-10" atau "desil 6 s/d 10" eksplisit
+  if (!desil && /desil\s*6\s*[-–\/]?\s*10/i.test(text)) {
+    desil = "DESIL 6-10";
   }
 
   // ===== Bantuan =====
