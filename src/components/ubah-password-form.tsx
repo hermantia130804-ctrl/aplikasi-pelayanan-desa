@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/password-input";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -61,14 +62,14 @@ export function UbahPasswordForm() {
         <FormField control={form.control} name="passwordBaru" render={({ field }) => (
           <FormItem>
             <FormLabel>Password Baru</FormLabel>
-            <FormControl><Input type="password" placeholder="Minimal 8 karakter" {...field} /></FormControl>
+            <FormControl><PasswordInput showRequirements={true} placeholder="Minimal 8 karakter" {...field} /></FormControl>
             <FormMessage />
           </FormItem>
         )} />
         <FormField control={form.control} name="konfirmasiPassword" render={({ field }) => (
           <FormItem>
             <FormLabel>Konfirmasi Password Baru</FormLabel>
-            <FormControl><Input type="password" {...field} /></FormControl>
+            <FormControl><PasswordInput showRequirements={true} {...field} /></FormControl>
             <FormMessage />
           </FormItem>
         )} />

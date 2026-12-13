@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/password-input";
 import { PATHS } from "@/constants/paths";
 import { resetPasswordAction } from "@/lib/server/actions/auth";
 import { cn } from "@/lib/utils";
@@ -88,7 +89,7 @@ export const ResetPasswordForm = ({
                       <FormItem>
                         <FormLabel>Password</FormLabel>
                         <FormControl>
-                          <Input type="password" placeholder="Masukkan password" {...field} />
+                          <PasswordInput showRequirements={true} placeholder="Masukkan password" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

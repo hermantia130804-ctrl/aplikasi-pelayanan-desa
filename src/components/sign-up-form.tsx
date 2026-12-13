@@ -178,7 +178,7 @@ export const SignUpForm = ({
                 <FormItem><FormLabel>Email</FormLabel><FormControl><Input placeholder="contoh@email.com" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="password" render={({ field }) => (
-                <FormItem><FormLabel>Password</FormLabel><FormControl><PasswordInput placeholder="Kata Sandi" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Password</FormLabel><FormControl><PasswordInput showRequirements={true} placeholder="Kata Sandi" {...field} /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="address" render={({ field }) => (
                 <FormItem><FormLabel>Alamat</FormLabel><FormControl><Input placeholder="Nomor Rumah, RT/RW" {...field} /></FormControl><FormMessage /></FormItem>
