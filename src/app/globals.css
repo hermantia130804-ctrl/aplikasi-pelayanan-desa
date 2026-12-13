@@ -157,8 +157,8 @@
 /* Logo: scale-in dengan bounce + continuous breathing */
 @keyframes splash-logo-in {
   0%   { opacity: 0; transform: perspective(800px) rotateY(-25deg) rotateX(15deg) scale(0.3) translateY(40px); }
-  60%  { opacity: 1; transform: perspective(800px) rotateY(-15deg) rotateX(5deg) scale(1.1) translateY(0); }
-  100% { opacity: 1; transform: perspective(800px) rotateY(-15deg) rotateX(4deg) scale(1) translateY(0); }
+  60%  { opacity: 1; transform: perspective(800px) rotateY(-10deg) rotateX(5deg) scale(1.1) translateY(0); }
+  100% { opacity: 1; transform: perspective(800px) rotateY(0deg) rotateX(0deg) scale(1) translateY(0); }
 }
 /* Logo bergerak ke kiri dan ke kanan (3D swing) + subtle breathing.
    rotateY oscillates from -15deg to +15deg → logo miring ke kiri lalu ke kanan
@@ -244,7 +244,9 @@
   animation: splash-particle-float linear infinite;
 }
 
-/* Wrapper logo 3D */
+/* Wrapper logo 3D — HANYA untuk animasi masuk (zoom + bounce).
+   Jangan taruh splash-logo-breathe di sini karena akan konflik transform
+   dengan splash-logo-in (dua animasi di element yang sama, yang kedua tidak jalan). */
 .splash-logo-wrapper {
   position: relative;
   width: 180px;
@@ -252,9 +254,16 @@
   margin: 0 auto 2.5rem;
   animation: splash-logo-in 1s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
-.splash-logo-wrapper.is-breathing {
-  animation: splash-logo-in 1s cubic-bezier(0.34, 1.56, 0.64, 1) forwards,
-             splash-logo-breathe 4s ease-in-out infinite 1s;
+
+/* Inner logo — HANYA untuk animasi swing (rotateY kiri-kanan 3D).
+   Dipisahkan ke element terpisah supaya tidak konflik dengan splash-logo-in.
+   Delay 1s supaya swing mulai SETELAH animasi masuk selesai. */
+.splash-logo-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: splash-logo-breathe 4s ease-in-out infinite 1s;
+  transform-style: preserve-3d;
 }
 
 /* Glow di belakang logo */

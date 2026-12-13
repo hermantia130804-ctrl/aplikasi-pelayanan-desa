@@ -113,19 +113,21 @@ export function SplashScreen() {
 
       {/* Konten tengah */}
       <div className="relative z-10 flex flex-col items-center px-6">
-        {/* Logo 3D */}
-        <div className={`splash-logo-wrapper ${fading ? "" : "is-breathing"}`}>
-          <div className="splash-logo-glow" />
-          <Image
-            src="/logo-kab-bogor.png"
-            alt="Logo Kab. Bogor"
-            width={180}
-            height={180}
-            className="splash-logo-3d"
-            priority
-          />
-          <div className="splash-logo-gloss" />
-          <div className="splash-logo-shine" />
+        {/* Logo 3D — wrapper untuk animasi masuk (zoom+bounce), inner untuk animasi swing */}
+        <div className="splash-logo-wrapper">
+          <div className="splash-logo-inner">
+            <div className="splash-logo-glow" />
+            <Image
+              src="/logo-kab-bogor.png"
+              alt="Logo Kab. Bogor"
+              width={180}
+              height={180}
+              className="splash-logo-3d"
+              priority
+            />
+            <div className="splash-logo-gloss" />
+            <div className="splash-logo-shine" />
+          </div>
         </div>
 
         {/* Teks */}
