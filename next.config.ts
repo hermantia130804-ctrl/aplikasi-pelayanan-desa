@@ -42,6 +42,20 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
+  async redirects() {
+    return [
+      {
+        // Redirect domain Vercel lama ke domain custom baru.
+        // Source pakai `has: host` supaya hanya redirect kalau user akses via
+        // subdomain Vercel lama. Domain custom baru (portal-desasukamaju.my.id)
+        // tidak terkena redirect (looping).
+        source: "/:path*",
+        has: [{ type: "host", value: "aplikasi-pelayanan-desa-main.vercel.app" }],
+        destination: "https://portal-desasukamaju.my.id/:path*",
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
