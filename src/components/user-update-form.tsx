@@ -237,25 +237,25 @@ export const UserUpdateForm = ({ data: initialData, className, ...props }: UserU
                                     {/* Nama Dusun: tampil untuk RT, KETUA_RW, KEPALA_DUSUN */}
                                     <FormField control={form.control} name="namaDusun" render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Nama Dusun</FormLabel>
-                                            <FormControl><Input placeholder="CIBODAS" {...field} /></FormControl>
+                                            <FormLabel>Nomor Dusun</FormLabel>
+                                            <FormControl><Input type="number" placeholder="Contoh: 1, 2, 3" {...field} /></FormControl>
                                             <FormMessage />
                                         </FormItem>
                                     )} />
-                                    {form.watch("role") === "RT" && (
+                                    {form.watch("role") !== "KEPALA_DUSUN" && (
                                     <FormField control={form.control} name="noRt" render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Nomor RT</FormLabel>
-                                            <FormControl><Input placeholder="001" {...field} /></FormControl>
+                                            <FormLabel>Nomor RT {form.watch("role") === "KETUA_RW" ? "(RT sendiri)" : "(wajib)"}</FormLabel>
+                                            <FormControl><Input placeholder="Contoh: 001" {...field} /></FormControl>
                                             <FormMessage />
                                         </FormItem>
                                     )} />
                                     )}
-                                    {(form.watch("role") === "RT" || form.watch("role") === "KETUA_RW") && (
+                                    {form.watch("role") !== "KEPALA_DUSUN" && (
                                     <FormField control={form.control} name="noRw" render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Nomor RW</FormLabel>
-                                            <FormControl><Input placeholder="002" {...field} /></FormControl>
+                                            <FormLabel>Nomor RW (wajib)</FormLabel>
+                                            <FormControl><Input placeholder="Contoh: 02" {...field} /></FormControl>
                                             <FormMessage />
                                         </FormItem>
                                     )} />
@@ -285,7 +285,6 @@ export const UserUpdateForm = ({ data: initialData, className, ...props }: UserU
                                                 <FormLabel>Password Baru (Opsional)</FormLabel>
                                                 <FormControl>
                                                     <PasswordInput
-                                                        showRequirements={true}
                                                         placeholder="Kosongkan jika tidak ingin mengubah"
                                                         {...field}
                                                     />

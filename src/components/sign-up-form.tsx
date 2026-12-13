@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import { signUpAction } from "@/lib/server/actions/auth";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { TSignUpSchema, signUpSchema } from "@/lib/validators/auth";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -128,25 +127,19 @@ export const SignUpForm = ({
         <form onSubmit={onSubmit}>
           <div className="flex flex-col gap-2">
             <FormLabel>Daftar Sebagai</FormLabel>
-            <RadioGroup
-              defaultValue="USER"
+            <Select
               value={daftarSebagai}
               onValueChange={(v) => setDaftarSebagai(v as DaftarSebagai)}
-              className="flex flex-wrap gap-4"
             >
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="USER" id="role-user" />
-                <Label htmlFor="role-user">Masyarakat</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="PETUGAS" id="role-petugas" />
-                <Label htmlFor="role-petugas">Petugas</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="RT" id="role-rt" />
-                <Label htmlFor="role-rt">Ketua RT</Label>
-              </div>
-            </RadioGroup>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Pilih peran…" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="USER">Masyarakat</SelectItem>
+                <SelectItem value="PETUGAS">Petugas</SelectItem>
+                <SelectItem value="RT">Ketua RT</SelectItem>
+              </SelectContent>
+            </Select>
             {daftarSebagai !== "USER" && (
               <p className="text-xs text-muted-foreground">
                 Akun aktif sebagai Masyarakat setelah verifikasi email. Admin akan mengangkat menjadi {daftarSebagai === "PETUGAS" ? "Petugas" : "Ketua RT"}.

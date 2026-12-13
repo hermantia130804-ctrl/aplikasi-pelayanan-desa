@@ -5,7 +5,7 @@ import { createUserAction } from "@/lib/server/actions/user";
 import { cn } from "@/lib/utils";
 import { createUserSchema, TCreateUserSchema } from "@/lib/validators/user";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Crown, UserCog2Icon, UserIcon, HomeIcon } from "lucide-react";
+import { Crown, UserCog2Icon, UserIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -24,7 +24,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { JABATAN_PETUGAS } from "@/constants/jabatan";
 import { Textarea } from "./ui/textarea";
 import { GambarUploadField } from "@/components/gambar-upload-field";
-import { PasswordInput } from "@/components/password-input";
 
 export const UserCreateForm = ({
     className,
@@ -42,9 +41,6 @@ export const UserCreateForm = ({
             nik: "",
             role: "USER",
             jabatan: "",
-            noRt: "",
-            noRw: "",
-            namaDusun: "",
             foto: "",
         },
     });
@@ -139,7 +135,7 @@ export const UserCreateForm = ({
                                     <FormItem>
                                         <FormLabel>Password</FormLabel>
                                         <FormControl>
-                                            <PasswordInput showRequirements={true} placeholder="Kata Sandi" {...field} />
+                                            <Input type="password" placeholder="Kata Sandi" {...field} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -161,9 +157,6 @@ export const UserCreateForm = ({
                                                 <SelectContent>
                                                     <SelectItem value="ADMIN"><Crown className="mr-2" /> Admin Full Control</SelectItem>
                                                     <SelectItem value="PETUGAS"><UserCog2Icon className="mr-2" /> Petugas</SelectItem>
-                                                    <SelectItem value="RT"><HomeIcon className="mr-2" /> Ketua RT</SelectItem>
-                                                    <SelectItem value="KETUA_RW"><HomeIcon className="mr-2" /> Ketua RW</SelectItem>
-                                                    <SelectItem value="KEPALA_DUSUN"><HomeIcon className="mr-2" /> Kepala Dusun</SelectItem>
                                                     <SelectItem value="USER"><UserIcon className="mr-2" /> Masyarakat</SelectItem>
                                                 </SelectContent>
                                             </Select>
@@ -194,53 +187,6 @@ export const UserCreateForm = ({
                                             </FormItem>
                                         )}
                                     />
-                                )}
-                                {(form.watch("role") === "RT" || form.watch("role") === "KETUA_RW" || form.watch("role") === "KEPALA_DUSUN") && (
-                                    <>
-                                        {form.watch("role") === "RT" && (
-                                            <FormField
-                                                control={form.control}
-                                                name="noRt"
-                                                render={({ field }) => (
-                                                    <FormItem className="lg:col-span-2">
-                                                        <FormLabel>Nomor RT</FormLabel>
-                                                        <FormControl>
-                                                            <Input placeholder="001" {...field} />
-                                                        </FormControl>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                        )}
-                                        {(form.watch("role") === "RT" || form.watch("role") === "KETUA_RW") && (
-                                            <FormField
-                                                control={form.control}
-                                                name="noRw"
-                                                render={({ field }) => (
-                                                    <FormItem className="lg:col-span-2">
-                                                        <FormLabel>Nomor RW</FormLabel>
-                                                        <FormControl>
-                                                            <Input placeholder="002" {...field} />
-                                                        </FormControl>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                        )}
-                                        <FormField
-                                            control={form.control}
-                                            name="namaDusun"
-                                            render={({ field }) => (
-                                                <FormItem className="lg:col-span-2">
-                                                    <FormLabel>Nama Dusun</FormLabel>
-                                                    <FormControl>
-                                                        <Input placeholder="CIBODAS" {...field} />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                    </>
                                 )}
                                 <FormField
                                     control={form.control}
