@@ -30,11 +30,16 @@ type AppSidebarMenuProps = {
 };
 
 export const AppSidebarMenu = ({ title, items, user }: AppSidebarMenuProps) => {
-  const pathname = usePathname().split("/")[1];
+  const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
 
   const checkActiveMenu = (url: string) => {
-    return pathname === url.split("/")[1];
+    // Bandingkan path lengkap, bukan hanya segmen pertama — agar menu dengan
+    // induk sama (mis. /kelola-lampid/bulanan dan /kelola-lampid/usia)
+    // tidak ikut aktif bersamaan.
+    const clean = url.split("?")[0];
+    if (clean === "/") return pathname === "/";
+    return pathname === clean || pathname.startsWith(clean + "/");
   };
 
   const filterItems = () => {
@@ -77,6 +82,3 @@ export const AppSidebarMenu = ({ title, items, user }: AppSidebarMenuProps) => {
     </SidebarGroup>
   );
 };
-
-
-
