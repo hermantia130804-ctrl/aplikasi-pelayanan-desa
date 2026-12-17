@@ -56,7 +56,7 @@ export const AppSidebarMenu = ({ title, items, user }: AppSidebarMenuProps) => {
       <SidebarGroupLabel>{groupTitle}</SidebarGroupLabel>
       <SidebarMenu>
         {filterItems().map((item) => (
-          <SidebarMenuItem key={item.url}>
+          <SidebarMenuItem key={item.name}>
             <SidebarMenuButton asChild isActive={checkActiveMenu(item.url)}>
               <Link
                 href={item.url}

@@ -33,6 +33,7 @@ export const MENU = {
         { name: "Kelola Permohonan SKD", url: PATHS.SKD_REQUEST, icon: IconChartBar, roles: AP, desc: "Surat Keterangan Domisili" },
         { name: "Struktur Organisasi", url: "/struktur-organisasi", icon: IconUsers, roles: A },
         { name: "Kegiatan Desa", url: "/berita-kegiatan", icon: IconNews, roles: AP },
+        { name: "Kelola Berita Desa", url: "/berita-kegiatan", icon: IconNews, roles: AP, desc: "Tambah / hapus berita desa (gambar, YouTube, TikTok, Instagram)" },
         { name: "Kelola Perbaikan Desil", url: "/kelola-perbaikan-desil", icon: IconChartBar, roles: AP },
         { name: "Kelola Cek Status Bansos", url: PATHS.KELOLA_CEK_BANSOS, icon: IconChartBar, roles: AP },
     ],

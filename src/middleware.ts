@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const PUBLIC_PAGES = ["/", "/beranda-masyarakat", "/tentang", "/hubungi-kami"];
+const PUBLIC_PAGES = ["/", "/berita", "/beranda-masyarakat", "/tentang", "/hubungi-kami"];
 const AUTH_PAGES = ["/masuk", "/daftar"];
 // Prefix halaman publik tanpa session: lupa password (form + link reset dari email),
 // verifikasi email pendaftaran (link dari email). Wajib bisa diakses user belum login
