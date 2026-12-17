@@ -21,24 +21,32 @@ const extractIgCode = (url: string | null): string | null => {
 };
 
 /**
- * Grid berita dengan logika "hanya SATU video yang boleh berjalan".
+ * Grid berita — logika "hanya SATU video yang boleh berjalan".
  *
- * Prinsip: hanya kartu AKTIF yang memasang iframe video (click-to-load).
- * - YouTube : thumbnail + tombol play → klik = iframe autoplay.
- * - Instagram: preview + tombol play → klik = iframe embed.
- * - TikTok   : player resmi (thumbnail asli, play native 1x klik).
+ * TAMPILAN (seperti semula, thumbnail/preview asli selalu terlihat):
+ * - YouTube  : thumbnail asli + tombol play → 1x klik langsung autoplay.
+ * - Instagram: iframe embed resmi SELALU terpasang (preview postingan asli),
+ *              play native 1x klik di dalam embed.
+ * - TikTok   : player resmi /player/v1, play native 1x klik.
  *
- * Karena iframe hanya ada di kartu aktif, berpindah video (YouTube ↔ Instagram
- * ↔ TikTok) otomatis MENGHENTIKAN video sebelumnya: iframe lama di-unmount,
- * kartunya kembali ke preview/thumbnail dengan tombol play.
+ * ATURAN BERHENTI OTOMATIS:
+ * - Memutar video di kartu mana pun → video di kartu lain dihentikan
+ *   (YouTube/TikTok di-pause/unmount, Instagram iframe di-remount kembali
+ *   ke preview — satu-satunya cara menghentikan IG karena cross-origin).
+ * - Mengklik kartu berita mana pun → video kartu lain ikut berhenti.
+ * - Mengklik di luar semua kartu → semua video berhenti.
+ * - TikTok selesai → player di-remount, tombol play muncul lagi.
  *
- * Klik dua kali (double-click) pada kartu berita = mode layar penuh sesuai
- * device (Fullscreen API). Klik dua kali lagi = kembali normal (juga Esc).
+ * Klik dua kali pada kartu = layar penuh; klik dua kali lagi = normal (Esc juga).
  */
 export function BeritaGrid({ items }: { items: BeritaItem[] }) {
     const [activeId, setActiveId] = useState<string | null>(null);
     const [ttKeys, setTtKeys] = useState<Record<string, number>>({});
+    const [igKeys, setIgKeys] = useState<Record<string, number>>({});
     const tiktokRefs = useRef<Map<string, HTMLIFrameElement>>(new Map());
+    const igRefs = useRef<Map<string, HTMLIFrameElement>>(new Map());
+    // Kartu IG yang videonya pernah benar-benar diputar (klik di dalam iframe)
+    const playedIgsRef = useRef<Set<string>>(new Set());
 
     const reportPlaying = useCallback((id: string) => {
         setActiveId((cur) => (cur === id ? cur : id));
@@ -69,7 +77,7 @@ export function BeritaGrid({ items }: { items: BeritaItem[] }) {
         return () => window.removeEventListener("message", onMsg);
     }, [reportPlaying]);
 
-    // ===== Deteksi klik di dalam iframe TikTok (play native) =====
+    // ===== Deteksi klik di dalam iframe (TikTok / Instagram, cross-origin) =====
     // Klik pada iframe memindahkan fokus ke iframe → event 'focus' capture.
     useEffect(() => {
         const onFocusCapture = (e: FocusEvent) => {
@@ -78,37 +86,55 @@ export function BeritaGrid({ items }: { items: BeritaItem[] }) {
             for (const [id, el] of tiktokRefs.current) {
                 if (el === t) { reportPlaying(id); return; }
             }
+            for (const [id, el] of igRefs.current) {
+                if (el === t) {
+                    playedIgsRef.current.add(id);
+                    reportPlaying(id);
+                    return;
+                }
+            }
         };
         document.addEventListener("focus", onFocusCapture, true);
         return () => document.removeEventListener("focus", onFocusCapture, true);
     }, [reportPlaying]);
 
-    // ===== Instagram aktif + klik di luar iframe-nya → kembali ke preview =====
-    // IG tidak bisa di-pause lewat API (cross-origin), jadi satu-satunya cara
-    // menghentikannya adalah melepas iframe (unmount) → tombol play muncul lagi.
+    // ===== Satu video aktif → hentikan semua video lain =====
+    // - TikTok lain: pause via API resmi (atau SEMUA TikTok jika tidak ada yang aktif)
+    // - Instagram lain yang PERNAH diputar: iframe di-remount → kembali ke preview
     useEffect(() => {
-        const onDocClick = (e: MouseEvent) => {
-            const id = activeIdRef.current;
-            if (!id) return;
-            const ig = items.find((it) => it.beritaId === id && it.instagramUrl && !it.ytId && !it.tiktokId);
-            if (!ig) return;
-            const t = e.target as HTMLElement | null;
-            if (t && t.closest(`[data-berita-card="${id}"]`)) return; // klik di kartunya sendiri
-            setActiveId(null); // lepas iframe → video IG berhenti, preview kembali
-        };
-        document.addEventListener("click", onDocClick, true);
-        return () => document.removeEventListener("click", onDocClick, true);
-    }, [items]);
-
-    // ===== Saat satu video aktif → hentikan semua TikTok lain =====
-    useEffect(() => {
-        if (activeId === null) return;
         tiktokRefs.current.forEach((el, id) => {
             if (id !== activeId) {
                 try { el.contentWindow?.postMessage({ type: "pause", value: undefined, "x-tiktok-player": true }, "*"); } catch { /* noop */ }
             }
         });
-    }, [activeId]);
+        setIgKeys((prev) => {
+            const next = { ...prev };
+            let changed = false;
+            for (const it of items) {
+                if (
+                    it.instagramUrl &&
+                    it.beritaId !== activeId &&
+                    playedIgsRef.current.has(it.beritaId) // hanya yang pernah diputar
+                ) {
+                    playedIgsRef.current.delete(it.beritaId); // reset: bisa diputar ulang nanti
+                    next[it.beritaId] = (prev[it.beritaId] ?? 0) + 1;
+                    changed = true;
+                }
+            }
+            return changed ? next : prev;
+        });
+    }, [activeId, items]);
+
+    // ===== Klik di luar semua kartu → semua video berhenti =====
+    useEffect(() => {
+        const onDocClick = (e: MouseEvent) => {
+            const t = e.target as HTMLElement | null;
+            if (t && t.closest("[data-berita-card]")) return;
+            if (activeIdRef.current !== null) setActiveId(null);
+        };
+        document.addEventListener("click", onDocClick, true);
+        return () => document.removeEventListener("click", onDocClick, true);
+    }, []);
 
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -118,8 +144,10 @@ export function BeritaGrid({ items }: { items: BeritaItem[] }) {
                     item={b}
                     isActive={activeId === b.beritaId}
                     onPlaying={reportPlaying}
+                    igKey={igKeys[b.beritaId] ?? 0}
                     ttKey={ttKeys[b.beritaId] ?? 0}
                     tiktokRefs={tiktokRefs}
+                    igRefs={igRefs}
                 />
             ))}
         </div>
@@ -157,28 +185,32 @@ function BeritaCard({
     item,
     isActive,
     onPlaying,
+    igKey,
     ttKey,
     tiktokRefs,
+    igRefs,
 }: {
     item: BeritaItem;
     isActive: boolean;
     onPlaying: (id: string) => void;
+    igKey: number;
     ttKey: number;
     tiktokRefs: React.RefObject<Map<string, HTMLIFrameElement>>;
+    igRefs: React.RefObject<Map<string, HTMLIFrameElement>>;
 }) {
     const [ytPlaying, setYtPlaying] = useState(false);
-    const [igPlaying, setIgPlaying] = useState(false);
     const { ref: cardRef, isFs, toggle } = useFullscreen();
+
+    // YouTube berhenti (kembali ke thumbnail) saat kartu ini tidak aktif
+    useEffect(() => {
+        if (!isActive) setYtPlaying(false);
+    }, [isActive]);
 
     const igCode = extractIgCode(item.instagramUrl);
 
-    // Kartu tidak aktif → video berhenti (iframe dilepas, kembali ke preview)
-    useEffect(() => {
-        if (!isActive) {
-            setYtPlaying(false);
-            setIgPlaying(false);
-        }
-    }, [isActive]);
+    // Klik di mana saja pada kartu → kartu ini menjadi "aktif",
+    // sehingga video di kartu lain otomatis berhenti.
+    const onCardClick = () => onPlaying(item.beritaId);
 
     // ===== Media =====
     let media: React.ReactNode;
@@ -228,40 +260,24 @@ function BeritaCard({
             </div>
         );
     } else if (igCode) {
-        if (igPlaying && isActive) {
-            // Instagram: iframe embed dipasang HANYA saat kartu aktif (klik play)
-            media = (
-                <div className={isFs ? "h-[62vh] bg-white flex items-center justify-center" : "bg-white min-h-[400px] flex items-center justify-center"}>
-                    <iframe
-                        src={`https://www.instagram.com/${igCode.startsWith("/") ? igCode : `/p/${igCode}`}/embed/captioned`}
-                        title={item.judul}
-                        allow="encrypted-media; picture-in-picture; fullscreen"
-                        className="w-full min-h-[400px] border-0"
-                    />
-                </div>
-            );
-        } else {
-            // Preview Instagram + tombol play (iframe belum dipasang)
-            media = (
-                <button
-                    type="button"
-                    onClick={() => { onPlaying(item.beritaId); setIgPlaying(true); }}
-                    className="group relative flex w-full min-h-[400px] flex-col items-center justify-center gap-3 overflow-hidden"
-                    style={{ background: "linear-gradient(45deg, #f9ce34 0%, #ee2a7b 50%, #6228d7 100%)" }}
-                    aria-label={`Putar video Instagram: ${item.judul}`}
-                >
-                    <svg viewBox="0 0 24 24" className="size-12 text-white/90" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                        <rect x="3" y="3" width="18" height="18" rx="5" />
-                        <circle cx="12" cy="12" r="4.2" />
-                        <circle cx="17.3" cy="6.7" r="1.1" fill="currentColor" stroke="none" />
-                    </svg>
-                    <span className="text-sm font-semibold text-white/95">Instagram</span>
-                    <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
-                        <PlayCircle className="size-14 text-white drop-shadow-lg transition-transform group-hover:scale-110" />
-                    </span>
-                </button>
-            );
-        }
+        // Instagram: iframe embed SELALU terpasang — preview postingan asli
+        // (bukan logo), play native 1x klik di dalam embed. Saat video lain
+        // aktif, igKey bertambah → iframe di-remount → video IG berhenti.
+        media = (
+            <div className={isFs ? "h-[62vh] bg-white flex items-center justify-center" : "bg-white min-h-[400px] flex items-center justify-center"}>
+                <iframe
+                    key={igKey}
+                    ref={(el) => {
+                        if (el) igRefs.current?.set(item.beritaId, el);
+                        else igRefs.current?.delete(item.beritaId);
+                    }}
+                    src={`https://www.instagram.com/${igCode.startsWith("/") ? igCode : `/p/${igCode}`}/embed/captioned`}
+                    title={item.judul}
+                    allow="encrypted-media; picture-in-picture; fullscreen"
+                    className="w-full min-h-[400px] border-0"
+                />
+            </div>
+        );
     } else if (item.gambarUrl) {
         media = (
             <div className={isFs ? "h-[62vh] overflow-hidden bg-gray-100" : "aspect-video overflow-hidden bg-gray-100"}>
@@ -281,6 +297,7 @@ function BeritaCard({
         <article
             ref={cardRef as React.RefObject<HTMLElement>}
             data-berita-card={item.beritaId}
+            onClick={onCardClick}
             onDoubleClick={toggle}
             title="Klik dua kali untuk layar penuh / normal"
             className={
