@@ -26,7 +26,8 @@ export default async function EditBeritaPage({ params }: { params: Promise<{ id:
                             judul: data.judul,
                             isi: data.isi,
                             gambarUrl: data.gambarUrl ?? "",
-                            youtubeId: data.youtubeId ?? "",
+                            youtubeUrl: data.youtubeId ?? "",
+                            sosmedUrl: data.instagramUrl ?? "",
                             tanggalKegiatan: new Date(data.tanggalKegiatan).toISOString().slice(0, 10),
                         }}
                     />

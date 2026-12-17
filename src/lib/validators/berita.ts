@@ -4,13 +4,14 @@ const baseBeritaSchema = z.object({
   judul: z.string().min(5, "Judul minimal 5 karakter").max(200),
   isi: z.string().min(20, "Isi berita minimal 20 karakter"),
   gambarUrl: z.string().optional(),
-  youtubeId: z.string().optional(),
+  youtubeUrl: z.string().optional(),      // full YouTube URL (auto-parsed to ID server-side)
+  sosmedUrl: z.string().optional(),       // TikTok or Instagram URL (auto-parsed server-side)
   tanggalKegiatan: z.coerce.date(),
 });
 
 export const createBeritaSchema = baseBeritaSchema.refine(
-  (d) => !!d.gambarUrl || !!d.youtubeId,
-  { message: "Wajib mengunggah gambar atau menambahkan link video YouTube", path: ["isi"] }
+  (d) => !!d.gambarUrl || !!d.youtubeUrl || !!d.sosmedUrl,
+  { message: "Wajib mengisi salah satu: gambar, link YouTube, atau link TikTok/Instagram", path: ["isi"] }
 );
 
 export type TCreateBeritaSchema = z.infer<typeof createBeritaSchema>;

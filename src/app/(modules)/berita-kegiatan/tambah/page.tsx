@@ -19,7 +19,8 @@ export default function TambahBeritaPage() {
                             judul: "",
                             isi: "",
                             gambarUrl: "",
-                            youtubeId: "",
+                            youtubeUrl: "",
+                            sosmedUrl: "",
                             tanggalKegiatan: new Date().toISOString().slice(0, 10),
                         }}
                     />

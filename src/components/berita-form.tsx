@@ -18,11 +18,12 @@ const schema = z.object({
     judul: z.string().min(5, "Judul minimal 5 karakter"),
     isi: z.string().min(20, "Isi berita minimal 20 karakter"),
     gambarUrl: z.string().optional(),
-    youtubeId: z.string().optional(),
+    youtubeUrl: z.string().optional(),
+    sosmedUrl: z.string().optional(),
     tanggalKegiatan: z.string().min(1, "Tanggal kegiatan wajib diisi"),
 }).refine(
-    (d) => !!d.gambarUrl || !!d.youtubeId,
-    { message: "Wajib mengunggah gambar atau menambahkan link video YouTube", path: ["isi"] }
+    (d) => !!d.gambarUrl || !!d.youtubeUrl || !!d.sosmedUrl,
+    { message: "Isi minimal satu: gambar, YouTube, atau TikTok/Instagram", path: ["isi"] }
 );
 
 type TBerita = {
@@ -40,7 +41,8 @@ type BeritaFormProps = {
         judul: string;
         isi: string;
         gambarUrl: string;
-        youtubeId: string;
+        youtubeUrl: string;
+        sosmedUrl: string;
         tanggalKegiatan: string;
     };
 };
@@ -63,7 +65,8 @@ export function BeritaForm({ beritaId, defaultValues }: BeritaFormProps) {
                 judul: values.judul,
                 isi: values.isi,
                 gambarUrl: values.gambarUrl || undefined,
-                youtubeId: values.youtubeId || undefined,
+                youtubeUrl: values.youtubeUrl || undefined,
+                sosmedUrl: values.sosmedUrl || undefined,
                 tanggalKegiatan: tanggal,
             };
 
@@ -114,12 +117,23 @@ export function BeritaForm({ beritaId, defaultValues }: BeritaFormProps) {
                     </FormItem>
                 )} />
 
-                <FormField control={form.control} name="youtubeId" render={({ field }) => (
+                <FormField control={form.control} name="youtubeUrl" render={({ field }) => (
                     <FormItem>
                         <FormLabel>Link Video YouTube (Opsional)</FormLabel>
                         <FormControl>
                             <Input placeholder="Tempel link YouTube, contoh: https://youtu.be/abc123" {...field} />
                         </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+
+                <FormField control={form.control} name="sosmedUrl" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Link TikTok / Instagram (Opsional)</FormLabel>
+                        <FormControl>
+                            <Input placeholder="Paste link TikTok atau Instagram (reel/post) di sini" {...field} />
+                        </FormControl>
+                        <p className="text-xs text-muted-foreground">Isi minimal satu: gambar, YouTube, atau TikTok/Instagram</p>
                         <FormMessage />
                     </FormItem>
                 )} />

@@ -457,6 +457,8 @@ model PermohonanKK {
 enum KategoriMedia {
   GAMBAR
   YOUTUBE
+  TIKTOK
+  INSTAGRAM
 }
 
 model BeritaKegiatan {
@@ -467,6 +469,8 @@ model BeritaKegiatan {
   kategoriMedia    KategoriMedia @default(GAMBAR) @map("kategori_media")
   gambarUrl        String?       @map("gambar_url")
   youtubeId        String?       @map("youtube_id")
+  tiktokId         String?       @map("tiktok_id")
+  instagramUrl     String?       @map("instagram_url")
   tanggalKegiatan  DateTime      @map("tanggal_kegiatan")
   penulisId        String        @map("penulis_id")
   createdAt        DateTime      @default(now()) @map("created_at")
