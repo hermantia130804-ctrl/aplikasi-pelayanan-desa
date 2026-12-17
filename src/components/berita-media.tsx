@@ -199,7 +199,7 @@ function BeritaCard({
         media = (
             <button
                 type="button"
-                onClick={() => onPlaying(item.beritaId)}
+                onClick={() => { onPlaying(item.beritaId); setYtPlaying(true); }}
                 className="group relative block w-full aspect-video overflow-hidden bg-black"
                 aria-label={`Putar video: ${item.judul}`}
             >
@@ -245,7 +245,7 @@ function BeritaCard({
             media = (
                 <button
                     type="button"
-                    onClick={() => onPlaying(item.beritaId)}
+                    onClick={() => { onPlaying(item.beritaId); setIgPlaying(true); }}
                     className="group relative flex w-full min-h-[400px] flex-col items-center justify-center gap-3 overflow-hidden"
                     style={{ background: "linear-gradient(45deg, #f9ce34 0%, #ee2a7b 50%, #6228d7 100%)" }}
                     aria-label={`Putar video Instagram: ${item.judul}`}
