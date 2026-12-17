@@ -1,11 +1,13 @@
 "use client";
 
-import Script from "next/script";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PlayCircle, RotateCcw, Newspaper } from "lucide-react";
 
-type BeritaMediaProps = {
+export type BeritaItem = {
+    beritaId: string;
     judul: string;
+    isi: string;
+    tanggal: string; // ISO date string
     ytId: string | null;
     tiktokId: string | null;
     instagramUrl: string | null;
@@ -13,125 +15,207 @@ type BeritaMediaProps = {
 };
 
 /**
- * Media berita dengan tombol play (tanpa autoplay saat halaman dibuka).
- * Semua tipe video bisa diputar ulang setelah selesai:
- * - YouTube/TikTok: pakai player bawaan dengan kontrol penuh (tombol replay tersedia)
- * - Instagram: embed bisa dimuat ulang lewat tombol "Putar Ulang"
+ * Grid berita dengan logika "hanya SATU video yang boleh berjalan".
+ * - YouTube: thumbnail + tombol play (autoplay hanya SETELAH diklik)
+ * - TikTok: player resmi /player/v1 (thumbnail asli + play native 1x klik);
+ *   dipantau lewat postMessage onStateChange, dihentikan lewat pesan "pause"
+ * - Instagram: iframe /embed (preview postingan asli + play native);
+ *   di-reset (kembali ke preview) saat video lain mulai
  */
-export function BeritaMedia({ judul, ytId, tiktokId, instagramUrl, gambarUrl }: BeritaMediaProps) {
-    const [playing, setPlaying] = useState<"youtube" | "tiktok" | "instagram" | null>(null);
-    const [igKey, setIgKey] = useState(0);
+export function BeritaGrid({ items }: { items: BeritaItem[] }) {
+    const [activeId, setActiveId] = useState<string | null>(null);
+    const [igKeys, setIgKeys] = useState<Record<string, number>>({});
+    const tiktokRefs = useRef<Map<string, HTMLIFrameElement>>(new Map());
 
-    // ===== Thumbnail sebelum diputar =====
-    if (playing === null) {
-        // YouTube: pakai thumbnail resmi dari i.ytimg.com
-        if (ytId) {
-            return (
-                <button type="button" onClick={() => setPlaying("youtube")} className="group relative block w-full aspect-video overflow-hidden bg-black" aria-label={`Putar video: ${judul}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`} alt={judul} className="w-full h-full object-cover" loading="lazy" />
-                    <span className="absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/50">
-                        <PlayCircle className="size-14 text-white drop-shadow-lg transition-transform group-hover:scale-110" />
-                    </span>
-                </button>
-            );
-        }
+    const reportPlaying = (id: string) => {
+        setActiveId((cur) => (cur === id ? cur : id));
+    };
 
-        // TikTok / Instagram: poster gradien + tombol play
-        if (tiktokId || instagramUrl) {
-            const label = tiktokId ? "Video TikTok" : "Video Instagram";
-            return (
+    // Deteksi TikTok mulai diputar (postMessage dari player v1)
+    useEffect(() => {
+        const onMsg = (e: MessageEvent) => {
+            const d = e.data as { type?: string; value?: number | string; "x-tiktok-player"?: boolean } | null;
+            if (!d || d["x-tiktok-player"] !== true) return;
+            if (d.type === "onStateChange" && d.value === 1) {
+                for (const [id, el] of tiktokRefs.current) {
+                    if (el.contentWindow === e.source) {
+                        reportPlaying(id);
+                        return;
+                    }
+                }
+            }
+        };
+        window.addEventListener("message", onMsg);
+        return () => window.removeEventListener("message", onMsg);
+    }, []);
+
+    // Saat satu video menjadi aktif → hentikan semua video lain
+    useEffect(() => {
+        if (activeId === null) return;
+        // pause semua TikTok lain
+        tiktokRefs.current.forEach((el, id) => {
+            if (id !== activeId) {
+                try { el.contentWindow?.postMessage({ type: "pause", value: undefined, "x-tiktok-player": true }, "*"); } catch { /* noop */ }
+            }
+        });
+        // reset (remount) semua Instagram lain → kembali ke preview, video berhenti
+        setIgKeys((prev) => {
+            const next = { ...prev };
+            let changed = false;
+            for (const it of items) {
+                if (it.instagramUrl && it.beritaId !== activeId) {
+                    next[it.beritaId] = (prev[it.beritaId] ?? 0) + 1;
+                    changed = true;
+                }
+            }
+            return changed ? next : prev;
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeId]);
+
+    return (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {items.map((b) => (
+                <BeritaCard
+                    key={b.beritaId}
+                    item={b}
+                    isActive={activeId === b.beritaId}
+                    onPlaying={reportPlaying}
+                    igKey={igKeys[b.beritaId] ?? 0}
+                    tiktokRefs={tiktokRefs}
+                />
+            ))}
+        </div>
+    );
+}
+
+const extractIgCode = (url: string | null): string | null => {
+    if (!url) return null;
+    const m = url.match(/instagram\.com\/(?:p|reel|tv|reels)\/([\w-]+)/);
+    return m?.[1] ?? null;
+};
+
+function BeritaCard({
+    item,
+    isActive,
+    onPlaying,
+    igKey,
+    tiktokRefs,
+}: {
+    item: BeritaItem;
+    isActive: boolean;
+    onPlaying: (id: string) => void;
+    igKey: number;
+    tiktokRefs: React.RefObject<Map<string, HTMLIFrameElement>>;
+}) {
+    const [ytPlaying, setYtPlaying] = useState(false);
+    const [igReplayKey, setIgReplayKey] = useState(0);
+
+    // YouTube berhenti (kembali ke thumbnail) saat video lain yang aktif
+    useEffect(() => {
+        if (!isActive) setYtPlaying(false);
+    }, [isActive]);
+
+    const igCode = extractIgCode(item.instagramUrl);
+
+    // ===== Media =====
+    let media: React.ReactNode;
+
+    if (ytPlaying && item.ytId) {
+        // YouTube sedang diputar
+        media = (
+            <div className="aspect-video bg-black">
+                <iframe
+                    src={`https://www.youtube.com/embed/${item.ytId}?autoplay=1&playsinline=1&rel=0`}
+                    title={item.judul}
+                    allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen; autoplay"
+                    allowFullScreen
+                    className="w-full h-full border-0"
+                />
+            </div>
+        );
+    } else if (item.ytId) {
+        // YouTube: thumbnail resmi + tombol play
+        media = (
+            <button
+                type="button"
+                onClick={() => { onPlaying(item.beritaId); setYtPlaying(true); }}
+                className="group relative block w-full aspect-video overflow-hidden bg-black"
+                aria-label={`Putar video: ${item.judul}`}
+            >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`https://i.ytimg.com/vi/${item.ytId}/hqdefault.jpg`} alt={item.judul} className="w-full h-full object-cover" loading="lazy" />
+                <span className="absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/50">
+                    <PlayCircle className="size-14 text-white drop-shadow-lg transition-transform group-hover:scale-110" />
+                </span>
+            </button>
+        );
+    } else if (item.tiktokId) {
+        // TikTok: player resmi — thumbnail asli + play native (1x klik langsung jalan)
+        media = (
+            <div className="aspect-video bg-black">
+                <iframe
+                    ref={(el) => {
+                        if (el) tiktokRefs.current?.set(item.beritaId, el);
+                        else tiktokRefs.current?.delete(item.beritaId);
+                    }}
+                    src={`https://www.tiktok.com/player/v1/${item.tiktokId}?autoplay=0&loop=0&rel=0`}
+                    title={item.judul}
+                    allow="encrypted-media; picture-in-picture; fullscreen"
+                    className="w-full h-full border-0"
+                />
+            </div>
+        );
+    } else if (igCode) {
+        // Instagram: iframe embed — preview postingan asli + play native
+        media = (
+            <div className="bg-white flex flex-col">
+                <div className="min-h-[400px] flex items-center justify-center">
+                    <iframe
+                        key={`${igKey}-${igReplayKey}`}
+                        src={`https://www.instagram.com/${igCode.startsWith("/") ? igCode : `/p/${igCode}`}/embed/captioned`}
+                        title={item.judul}
+                        allow="encrypted-media; picture-in-picture; fullscreen"
+                        className="w-full min-h-[400px] border-0"
+                    />
+                </div>
                 <button
                     type="button"
-                    onClick={() => { setPlaying(tiktokId ? "tiktok" : "instagram"); setIgKey((k) => k + 1); }}
-                    className="group relative flex w-full aspect-video flex-col items-center justify-center gap-2 overflow-hidden bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900"
-                    aria-label={`Putar ${label}: ${judul}`}
+                    onClick={() => setIgReplayKey((k) => k + 1)}
+                    className="m-2 inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
                 >
-                    <PlayCircle className="size-14 text-white drop-shadow-lg transition-transform group-hover:scale-110" />
-                    <span className="text-sm font-semibold text-white/90">{label}</span>
+                    <RotateCcw className="size-3.5" /> Putar Ulang
                 </button>
-            );
-        }
-
-        // Gambar biasa
-        if (gambarUrl) {
-            return (
-                <div className="aspect-video overflow-hidden bg-gray-100">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={gambarUrl} alt={judul} className="w-full h-full object-cover" loading="lazy" />
-                </div>
-            );
-        }
-
-        // Tanpa media
-        return (
+            </div>
+        );
+    } else if (item.gambarUrl) {
+        media = (
+            <div className="aspect-video overflow-hidden bg-gray-100">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={item.gambarUrl} alt={item.judul} className="w-full h-full object-cover" loading="lazy" />
+            </div>
+        );
+    } else {
+        media = (
             <div className="aspect-video bg-indigo-100 flex items-center justify-center">
                 <Newspaper className="size-12 text-indigo-300" />
             </div>
         );
     }
 
-    // ===== Sedang diputar =====
     return (
-        <div>
-            {playing === "youtube" && (
-                <div className="aspect-video bg-black">
-                    <iframe
-                        key="yt"
-                        src={`https://www.youtube.com/embed/${ytId}?autoplay=1&playsinline=1&rel=0`}
-                        title={judul}
-                        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen; autoplay"
-                        allowFullScreen
-                        className="w-full h-full border-0"
-                    />
+        <article className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+            {media}
+            <div className="p-4">
+                <span className="inline-block bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full mb-2">
+                    Kegiatan
+                </span>
+                <h3 className="font-bold text-base mb-1">{item.judul}</h3>
+                <p className="text-sm text-muted-foreground line-clamp-3 whitespace-pre-line">{item.isi}</p>
+                <div className="text-xs text-gray-400 mt-3">
+                    🗓️ {new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(new Date(item.tanggal))}
                 </div>
-            )}
-
-            {playing === "tiktok" && (
-                <div className="aspect-video bg-black">
-                    <iframe
-                        key="tt"
-                        src={`https://www.tiktok.com/embed/v2/${tiktokId}`}
-                        title={judul}
-                        allow="encrypted-media; picture-in-picture; fullscreen"
-                        allowFullScreen
-                        className="w-full h-full border-0"
-                    />
-                </div>
-            )}
-
-            {playing === "instagram" && (
-                <div className="bg-white min-h-[400px] flex flex-col items-center justify-center gap-3">
-                    <Script src="https://www.instagram.com/embed.js" strategy="afterInteractive" />
-                    <blockquote
-                        key={igKey}
-                        className="instagram-media"
-                        data-instgrm-permalink={instagramUrl}
-                        data-instgrm-version="14"
-                        style={{ maxWidth: "100%", minWidth: "288px" }}
-                    >
-                        <a href={instagramUrl ?? "#"} target="_blank" rel="noopener noreferrer" className="block p-4 text-gray-500">
-                            Lihat postingan ini di Instagram
-                        </a>
-                    </blockquote>
-                    <button
-                        type="button"
-                        onClick={() => { setPlaying(null); setTimeout(() => { setPlaying("instagram"); setIgKey((k) => k + 1); }, 50); }}
-                        className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700"
-                    >
-                        <RotateCcw className="size-4" /> Putar Ulang
-                    </button>
-                </div>
-            )}
-
-            {/* Tombol kembali ke thumbnail (ganti video) */}
-            <button
-                type="button"
-                onClick={() => setPlaying(null)}
-                className="mt-0 flex w-full items-center justify-center gap-2 bg-slate-100 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200"
-            >
-                <RotateCcw className="size-3.5" /> Kembali ke daftar media
-            </button>
-        </div>
+            </div>
+        </article>
     );
 }

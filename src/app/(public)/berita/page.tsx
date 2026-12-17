@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { BeritaMedia } from "@/components/berita-media";
+import { BeritaGrid, type BeritaItem } from "@/components/berita-media";
 
 // Helper: extract YouTube ID from various URL formats
 function extractYoutubeId(url: string | null): string | null {
@@ -23,9 +23,16 @@ export default async function BeritaPage() {
     include: { penulis: { select: { name: true } } },
   });
 
-  const formatter = new Intl.DateTimeFormat("id-ID", {
-    day: "numeric", month: "long", year: "numeric",
-  });
+  const items: BeritaItem[] = beritaList.map((b) => ({
+    beritaId: b.beritaId,
+    judul: b.judul,
+    isi: b.isi,
+    tanggal: new Date(b.tanggalKegiatan).toISOString(),
+    ytId: extractYoutubeId(b.youtubeId),
+    tiktokId: b.tiktokId,
+    instagramUrl: b.instagramUrl,
+    gambarUrl: b.gambarUrl,
+  }));
 
   return (
     <main className="min-h-screen bg-[#f8faf5]">
@@ -33,36 +40,10 @@ export default async function BeritaPage() {
         <h1 className="text-2xl font-bold text-emerald-800 mb-1">📰 Berita Desa</h1>
         <div className="h-1 w-16 bg-emerald-600 rounded mb-8" />
 
-        {beritaList.length === 0 ? (
+        {items.length === 0 ? (
           <p className="text-center text-muted-foreground py-12">Belum ada berita.</p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {beritaList.map((b) => {
-              const ytId = extractYoutubeId(b.youtubeId);
-              return (
-                <article key={b.beritaId} className="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow">
-                  <BeritaMedia
-                    judul={b.judul}
-                    ytId={ytId}
-                    tiktokId={b.tiktokId}
-                    instagramUrl={b.instagramUrl}
-                    gambarUrl={b.gambarUrl}
-                  />
-                  <div className="p-4">
-                    <span className="inline-block bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full mb-2">
-                      Kegiatan
-                    </span>
-                    <h3 className="font-bold text-base mb-1">{b.judul}</h3>
-                    <p className="text-sm text-muted-foreground line-clamp-3 whitespace-pre-line">{b.isi}</p>
-                    <div className="text-xs text-gray-400 mt-3">
-                      🗓️ {formatter.format(b.tanggalKegiatan)}
-                      {b.penulis?.name && <span> · Oleh: {b.penulis.name}</span>}
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+          <BeritaGrid items={items} />
         )}
       </div>
     </main>
