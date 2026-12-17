@@ -32,7 +32,7 @@ export default async function KelolaBeritaPage() {
 
                     {beritaList.length === 0 ? (
                         <div className="rounded-xl border border-dashed py-16 text-center text-muted-foreground">
-                            Belum ada berita. Klik "Tambah Berita" untuk membuat.
+                            Belum ada berita. Klik &quot;Tambah Berita&quot; untuk membuat.
                         </div>
                     ) : (
                         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -43,6 +43,9 @@ export default async function KelolaBeritaPage() {
 )}
 {!b.gambarUrl && b.youtubeId && (
     <div className="relative h-40 w-full"><Image src={`https://img.youtube.com/vi/${b.youtubeId}/hqdefault.jpg`} alt={b.judul} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover" /></div>
+)}
+{!b.gambarUrl && !b.youtubeId && b.driveId && (
+    <div className="relative h-40 w-full bg-slate-800"><img src={`https://drive.google.com/thumbnail?id=${b.driveId}&sz=w400`} alt={b.judul} className="h-40 w-full object-cover" /></div>
 )}
                                     <div className="p-4 flex flex-col gap-1">
                                         <p className="text-xs text-muted-foreground">

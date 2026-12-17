@@ -21,14 +21,17 @@ import { createBeritaSchema, updateBeritaSchema } from "@/lib/validators/berita"
 // TikTok: https://www.tiktok.com/@user/video/1234567890
 // Instagram reel: https://www.instagram.com/reel/CODE/
 // Instagram post: https://www.instagram.com/p/CODE/
-function parseMediaUrls(youtubeUrl?: string, sosmedUrl?: string): {
+// Google Drive: https://drive.google.com/file/d/FILE_ID/view?usp=sharing
+function parseMediaUrls(youtubeUrl?: string, sosmedUrl?: string, driveUrl?: string): {
   youtubeId: string | null;
   tiktokId: string | null;
   instagramUrl: string | null;
+  driveId: string | null;
 } {
   let youtubeId: string | null = null;
   let tiktokId: string | null = null;
   let instagramUrl: string | null = null;
+  let driveId: string | null = null;
 
   if (youtubeUrl) {
     // Extract YouTube video ID from various URL formats
@@ -49,7 +52,16 @@ function parseMediaUrls(youtubeUrl?: string, sosmedUrl?: string): {
     }
   }
 
-  return { youtubeId, tiktokId, instagramUrl };
+  if (driveUrl) {
+    const u = driveUrl.trim();
+    // Format link share: /file/d/FILE_ID/...
+    const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/);
+    if (m) driveId = m[1];
+    // Jika sudah berupa FILE_ID langsung
+    else if (/^[\w-]{20,}$/.test(u)) driveId = u;
+  }
+
+  return { youtubeId, tiktokId, instagramUrl, driveId };
 }
 
 const requireStaff = async () => {
@@ -66,7 +78,7 @@ export const createBeritaAction = async (payload: unknown) => {
     const session = await requireStaff();
     const parsed = createBeritaSchema.parse(payload);
     const slug = buatSlug(parsed.judul, parsed.tanggalKegiatan);
-    const { youtubeId, tiktokId, instagramUrl } = parseMediaUrls(parsed.youtubeUrl, parsed.sosmedUrl);
+    const { youtubeId, tiktokId, instagramUrl, driveId } = parseMediaUrls(parsed.youtubeUrl, parsed.sosmedUrl, parsed.driveUrl);
 
     const data = await createBeritaService(session.user.userId, {
       judul: parsed.judul,
@@ -76,6 +88,7 @@ export const createBeritaAction = async (payload: unknown) => {
       youtubeId,
       tiktokId,
       instagramUrl,
+      driveId,
       tanggalKegiatan: parsed.tanggalKegiatan,
     });
 
@@ -92,7 +105,7 @@ export const updateBeritaAction = async (id: string, payload: unknown) => {
   try {
     await requireStaff();
     const parsed = updateBeritaSchema.parse(payload);
-    const { youtubeId, tiktokId, instagramUrl } = parseMediaUrls(parsed.youtubeUrl, parsed.sosmedUrl);
+    const { youtubeId, tiktokId, instagramUrl, driveId } = parseMediaUrls(parsed.youtubeUrl, parsed.sosmedUrl, parsed.driveUrl);
     const data = await updateBeritaService(id, {
       judul: parsed.judul,
       isi: parsed.isi,
@@ -100,6 +113,7 @@ export const updateBeritaAction = async (id: string, payload: unknown) => {
       youtubeId,
       tiktokId,
       instagramUrl,
+      driveId,
       tanggalKegiatan: parsed.tanggalKegiatan,
     });
     revalidatePath("/berita");

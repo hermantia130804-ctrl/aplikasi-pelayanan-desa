@@ -31,6 +31,7 @@ export default async function BeritaPage() {
     ytId: extractYoutubeId(b.youtubeId),
     tiktokId: b.tiktokId,
     instagramUrl: b.instagramUrl,
+    driveId: b.driveId,
     gambarUrl: b.gambarUrl,
   }));
 

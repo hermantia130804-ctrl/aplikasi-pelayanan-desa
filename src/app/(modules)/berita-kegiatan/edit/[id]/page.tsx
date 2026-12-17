@@ -28,6 +28,7 @@ export default async function EditBeritaPage({ params }: { params: Promise<{ id:
                             gambarUrl: data.gambarUrl ?? "",
                             youtubeUrl: data.youtubeId ?? "",
                             sosmedUrl: data.instagramUrl ?? "",
+                            driveUrl: data.driveId ? `https://drive.google.com/file/d/${data.driveId}/view` : "",
                             tanggalKegiatan: new Date(data.tanggalKegiatan).toISOString().slice(0, 10),
                         }}
                     />

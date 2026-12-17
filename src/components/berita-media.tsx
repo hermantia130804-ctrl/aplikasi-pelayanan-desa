@@ -11,6 +11,7 @@ export type BeritaItem = {
     ytId: string | null;
     tiktokId: string | null;
     instagramUrl: string | null;
+    driveId: string | null;
     gambarUrl: string | null;
 };
 
@@ -43,10 +44,13 @@ export function BeritaGrid({ items }: { items: BeritaItem[] }) {
     const [activeId, setActiveId] = useState<string | null>(null);
     const [ttKeys, setTtKeys] = useState<Record<string, number>>({});
     const [igKeys, setIgKeys] = useState<Record<string, number>>({});
+    const [driveKeys, setDriveKeys] = useState<Record<string, number>>({});
     const tiktokRefs = useRef<Map<string, HTMLIFrameElement>>(new Map());
     const igRefs = useRef<Map<string, HTMLIFrameElement>>(new Map());
-    // Kartu IG yang videonya pernah benar-benar diputar (klik di dalam iframe)
+    const driveRefs = useRef<Map<string, HTMLIFrameElement>>(new Map());
+    // Kartu IG/Drive yang videonya pernah benar-benar diputar (klik di dalam iframe)
     const playedIgsRef = useRef<Set<string>>(new Set());
+    const playedDrivesRef = useRef<Set<string>>(new Set());
 
     const reportPlaying = useCallback((id: string) => {
         setActiveId((cur) => (cur === id ? cur : id));
@@ -90,12 +94,14 @@ export function BeritaGrid({ items }: { items: BeritaItem[] }) {
         if (!el || el.tagName !== "IFRAME") return null;
         for (const [id, e] of tiktokRefs.current) { if (e === el) return id; }
         for (const [id, e] of igRefs.current) { if (e === el) return id; }
+        for (const [id, e] of driveRefs.current) { if (e === el) return id; }
         return null;
     };
 
     const playIframeCard = useCallback((cardId: string) => {
         const it = items.find((i) => i.beritaId === cardId);
         if (it?.instagramUrl) playedIgsRef.current.add(cardId); // tandai pernah diputar
+        if (it?.driveId) playedDrivesRef.current.add(cardId);
         reportPlaying(cardId);
     }, [items, reportPlaying]);
 
@@ -141,6 +147,24 @@ export function BeritaGrid({ items }: { items: BeritaItem[] }) {
             }
             return changed ? next : prev;
         });
+        // Google Drive: sama seperti Instagram (cross-origin, tidak bisa di-pause)
+        // -> iframe di-remount ke preview agar video berhenti
+        setDriveKeys((prev) => {
+            const next = { ...prev };
+            let changed = false;
+            for (const it of items) {
+                if (
+                    it.driveId &&
+                    it.beritaId !== activeId &&
+                    playedDrivesRef.current.has(it.beritaId)
+                ) {
+                    playedDrivesRef.current.delete(it.beritaId);
+                    next[it.beritaId] = (prev[it.beritaId] ?? 0) + 1;
+                    changed = true;
+                }
+            }
+            return changed ? next : prev;
+        });
     }, [activeId, items]);
 
     // ===== Klik di luar semua kartu → semua video berhenti =====
@@ -163,9 +187,11 @@ export function BeritaGrid({ items }: { items: BeritaItem[] }) {
                     isActive={activeId === b.beritaId}
                     onPlaying={reportPlaying}
                     igKey={igKeys[b.beritaId] ?? 0}
+                    driveKey={driveKeys[b.beritaId] ?? 0}
                     ttKey={ttKeys[b.beritaId] ?? 0}
                     tiktokRefs={tiktokRefs}
                     igRefs={igRefs}
+                    driveRefs={driveRefs}
                 />
             ))}
         </div>
@@ -204,17 +230,21 @@ function BeritaCard({
     isActive,
     onPlaying,
     igKey,
+    driveKey,
     ttKey,
     tiktokRefs,
     igRefs,
+    driveRefs,
 }: {
     item: BeritaItem;
     isActive: boolean;
     onPlaying: (id: string) => void;
     igKey: number;
+    driveKey: number;
     ttKey: number;
     tiktokRefs: React.RefObject<Map<string, HTMLIFrameElement>>;
     igRefs: React.RefObject<Map<string, HTMLIFrameElement>>;
+    driveRefs: React.RefObject<Map<string, HTMLIFrameElement>>;
 }) {
     const [ytPlaying, setYtPlaying] = useState(false);
     const { ref: cardRef, isFs, toggle } = useFullscreen();
@@ -276,6 +306,25 @@ function BeritaCard({
                     src={`https://www.tiktok.com/player/v1/${item.tiktokId}?autoplay=0&loop=0&rel=0`}
                     title={item.judul}
                     allow="encrypted-media; picture-in-picture; fullscreen"
+                    className="w-full h-full border-0"
+                />
+            </div>
+        );
+    } else if (item.driveId) {
+        // Google Drive: player resmi /preview — preview/thumbnail video asli
+        // tampil langsung, play native 1x klik di dalam player. Saat video lain
+        // aktif, driveKey bertambah -> iframe di-remount -> video Drive berhenti.
+        media = (
+            <div className={isFs ? "h-[62vh] bg-slate-900" : "aspect-video bg-slate-900"}>
+                <iframe
+                    key={driveKey}
+                    ref={(el) => {
+                        if (el) driveRefs.current?.set(item.beritaId, el);
+                        else driveRefs.current?.delete(item.beritaId);
+                    }}
+                    src={`https://drive.google.com/file/d/${item.driveId}/preview`}
+                    title={item.judul}
+                    allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                     className="w-full h-full border-0"
                 />
             </div>

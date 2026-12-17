@@ -6,12 +6,13 @@ const baseBeritaSchema = z.object({
   gambarUrl: z.string().optional(),
   youtubeUrl: z.string().optional(),      // full YouTube URL (auto-parsed to ID server-side)
   sosmedUrl: z.string().optional(),       // TikTok or Instagram URL (auto-parsed server-side)
+  driveUrl: z.string().optional(),        // Google Drive video share URL (auto-parsed to ID server-side)
   tanggalKegiatan: z.coerce.date(),
 });
 
 export const createBeritaSchema = baseBeritaSchema.refine(
-  (d) => !!d.gambarUrl || !!d.youtubeUrl || !!d.sosmedUrl,
-  { message: "Wajib mengisi salah satu: gambar, link YouTube, atau link TikTok/Instagram", path: ["isi"] }
+  (d) => !!d.gambarUrl || !!d.youtubeUrl || !!d.sosmedUrl || !!d.driveUrl,
+  { message: "Wajib mengisi salah satu: gambar, link YouTube, link TikTok/Instagram, atau link Google Drive", path: ["isi"] }
 );
 
 export type TCreateBeritaSchema = z.infer<typeof createBeritaSchema>;

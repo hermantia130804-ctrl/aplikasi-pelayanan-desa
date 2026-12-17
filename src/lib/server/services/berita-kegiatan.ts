@@ -10,12 +10,12 @@ export const findBeritaByIdService = async (id: string) => {
 
 export const createBeritaService = async (
   penulisId: string,
-  data: { judul: string; slug: string; isi: string; gambarUrl?: string | null; youtubeId?: string | null; tiktokId?: string | null; instagramUrl?: string | null; tanggalKegiatan: Date }
+  data: { judul: string; slug: string; isi: string; gambarUrl?: string | null; youtubeId?: string | null; tiktokId?: string | null; instagramUrl?: string | null; driveId?: string | null; tanggalKegiatan: Date }
 ) => {
   return prisma.beritaKegiatan.create({ data: { ...data, penulisId } });
 };
 
-export const updateBeritaService = async (id: string, data: { judul?: string; slug?: string; isi?: string; kategoriMedia?: "GAMBAR" | "YOUTUBE" | "TIKTOK" | "INSTAGRAM"; gambarUrl?: string | null; youtubeId?: string | null; tiktokId?: string | null; instagramUrl?: string | null; tanggalKegiatan?: Date }) => {
+export const updateBeritaService = async (id: string, data: { judul?: string; slug?: string; isi?: string; kategoriMedia?: "GAMBAR" | "YOUTUBE" | "TIKTOK" | "INSTAGRAM"; gambarUrl?: string | null; youtubeId?: string | null; tiktokId?: string | null; instagramUrl?: string | null; driveId?: string | null; tanggalKegiatan?: Date }) => {
   return prisma.beritaKegiatan.update({ where: { beritaId: id }, data });
 };
 

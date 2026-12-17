@@ -20,20 +20,12 @@ const schema = z.object({
     gambarUrl: z.string().optional(),
     youtubeUrl: z.string().optional(),
     sosmedUrl: z.string().optional(),
+    driveUrl: z.string().optional(),
     tanggalKegiatan: z.string().min(1, "Tanggal kegiatan wajib diisi"),
 }).refine(
-    (d) => !!d.gambarUrl || !!d.youtubeUrl || !!d.sosmedUrl,
-    { message: "Isi minimal satu: gambar, YouTube, atau TikTok/Instagram", path: ["isi"] }
+    (d) => !!d.gambarUrl || !!d.youtubeUrl || !!d.sosmedUrl || !!d.driveUrl,
+    { message: "Isi minimal satu: gambar, YouTube, TikTok/Instagram, atau Google Drive", path: ["isi"] }
 );
-
-type TBerita = {
-    beritaId: string;
-    judul: string;
-    isi: string;
-    gambarUrl: string | null;
-    youtubeId: string | null;
-    tanggalKegiatan: Date | string;
-};
 
 type BeritaFormProps = {
     beritaId?: string;
@@ -43,6 +35,7 @@ type BeritaFormProps = {
         gambarUrl: string;
         youtubeUrl: string;
         sosmedUrl: string;
+        driveUrl: string;
         tanggalKegiatan: string;
     };
 };
@@ -67,6 +60,7 @@ export function BeritaForm({ beritaId, defaultValues }: BeritaFormProps) {
                 gambarUrl: values.gambarUrl || undefined,
                 youtubeUrl: values.youtubeUrl || undefined,
                 sosmedUrl: values.sosmedUrl || undefined,
+                driveUrl: values.driveUrl || undefined,
                 tanggalKegiatan: tanggal,
             };
 
@@ -133,7 +127,20 @@ export function BeritaForm({ beritaId, defaultValues }: BeritaFormProps) {
                         <FormControl>
                             <Input placeholder="Paste link TikTok atau Instagram (reel/post) di sini" {...field} />
                         </FormControl>
-                        <p className="text-xs text-muted-foreground">Isi minimal satu: gambar, YouTube, atau TikTok/Instagram</p>
+                        <p className="text-xs text-muted-foreground">Isi minimal satu: gambar, YouTube, TikTok/Instagram, atau Google Drive</p>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+
+                <FormField control={form.control} name="driveUrl" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Link Video Google Drive (Opsional)</FormLabel>
+                        <FormControl>
+                            <Input placeholder="Tempel link share Google Drive, contoh: https://drive.google.com/file/d/xxxx/view?usp=sharing" {...field} />
+                        </FormControl>
+                        <p className="text-xs text-muted-foreground">
+                            File di Google Drive harus di-share &quot;Anyone with the link&quot; agar bisa diputar di halaman berita.
+                        </p>
                         <FormMessage />
                     </FormItem>
                 )} />
