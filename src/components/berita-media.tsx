@@ -77,26 +77,44 @@ export function BeritaGrid({ items }: { items: BeritaItem[] }) {
         return () => window.removeEventListener("message", onMsg);
     }, [reportPlaying]);
 
-    // ===== Deteksi klik di dalam iframe (TikTok / Instagram, cross-origin) =====
-    // Klik pada iframe memindahkan fokus ke iframe → event 'focus' capture.
+    // ===== Deteksi klik di dalam iframe video (TikTok / Instagram / YouTube) =====
+    // Klik di dalam iframe cross-origin TIDAK naik ke kartu (tidak memicu onClick
+    // kartu), jadi frame video dideteksi lewat DUA mekanisme:
+    //   a) event 'focus' capture pada elemen iframe
+    //   b) window 'blur' + document.activeElement (teknik klasik, lebih andal:
+    //      saat pengguna mengklik di dalam video, window utama kehilangan fokus
+    //      dan activeElement berpindah ke iframe)
+    // Hasilnya: klik pada frame video = klik pada kartu bersangkutan
+    // → video kartu lain berhenti, kartu ini menjadi aktif.
+    const findCardByIframe = (el: HTMLElement | null): string | null => {
+        if (!el || el.tagName !== "IFRAME") return null;
+        for (const [id, e] of tiktokRefs.current) { if (e === el) return id; }
+        for (const [id, e] of igRefs.current) { if (e === el) return id; }
+        return null;
+    };
+
+    const playIframeCard = useCallback((cardId: string) => {
+        const it = items.find((i) => i.beritaId === cardId);
+        if (it?.instagramUrl) playedIgsRef.current.add(cardId); // tandai pernah diputar
+        reportPlaying(cardId);
+    }, [items, reportPlaying]);
+
     useEffect(() => {
         const onFocusCapture = (e: FocusEvent) => {
-            const t = e.target as HTMLElement | null;
-            if (!t || t.tagName !== "IFRAME") return;
-            for (const [id, el] of tiktokRefs.current) {
-                if (el === t) { reportPlaying(id); return; }
-            }
-            for (const [id, el] of igRefs.current) {
-                if (el === t) {
-                    playedIgsRef.current.add(id);
-                    reportPlaying(id);
-                    return;
-                }
-            }
+            const id = findCardByIframe(e.target as HTMLElement | null);
+            if (id) playIframeCard(id);
+        };
+        const onWinBlur = () => {
+            const id = findCardByIframe(document.activeElement as HTMLElement | null);
+            if (id) playIframeCard(id);
         };
         document.addEventListener("focus", onFocusCapture, true);
-        return () => document.removeEventListener("focus", onFocusCapture, true);
-    }, [reportPlaying]);
+        window.addEventListener("blur", onWinBlur);
+        return () => {
+            document.removeEventListener("focus", onFocusCapture, true);
+            window.removeEventListener("blur", onWinBlur);
+        };
+    }, [playIframeCard]);
 
     // ===== Satu video aktif → hentikan semua video lain =====
     // - TikTok lain: pause via API resmi (atau SEMUA TikTok jika tidak ada yang aktif)
@@ -208,9 +226,13 @@ function BeritaCard({
 
     const igCode = extractIgCode(item.instagramUrl);
 
-    // Klik di mana saja pada kartu → kartu ini menjadi "aktif",
-    // sehingga video di kartu lain otomatis berhenti.
-    const onCardClick = () => onPlaying(item.beritaId);
+    // Klik di mana saja pada kartu (termasuk area di sekitar frame video) →
+    // stop semua video di kartu lain DAN langsung menjalankan video kartu ini
+    // (untuk YouTube; IG/TikTok memakai play native di dalam embed-nya).
+    const onCardClick = () => {
+        onPlaying(item.beritaId);
+        if (item.ytId) setYtPlaying(true);
+    };
 
     // ===== Media =====
     let media: React.ReactNode;
@@ -231,7 +253,6 @@ function BeritaCard({
         media = (
             <button
                 type="button"
-                onClick={() => { onPlaying(item.beritaId); setYtPlaying(true); }}
                 className="group relative block w-full aspect-video overflow-hidden bg-black"
                 aria-label={`Putar video: ${item.judul}`}
             >
