@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { Script } from "next/script";
+import Script from "next/script";
 
 // Helper: extract YouTube ID from various URL formats
 function extractYoutubeId(url: string | null): string | null {
