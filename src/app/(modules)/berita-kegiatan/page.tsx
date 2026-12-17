@@ -21,7 +21,7 @@ export default async function KelolaBeritaPage() {
                     <div className="flex flex-row justify-between">
                         <div className="flex flex-col gap-2">
                             <h1 className="text-2xl font-bold">Kegiatan Desa (Berita)</h1>
-                            <p className="text-muted-foreground">Kelola berita kegiatan yang tampil di Beranda Masyarakat.</p>
+                            <p className="text-muted-foreground">Kelola berita desa yang tampil di menu Berita Desa (halaman publik).</p>
                         </div>
                         <Button asChild>
                             <Link href="/berita-kegiatan/tambah">
