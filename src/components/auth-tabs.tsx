@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { SignInForm } from "@/components/sign-in-form";
 import { SignUpForm } from "@/components/sign-up-form";
 
@@ -16,20 +15,31 @@ export function AuthTabs({ initialTab = "masuk", daftarAktif = true }: AuthTabsP
 
     return (
         <div className="w-full">
-            <div className={`mb-6 grid gap-2 ${daftarAktif ? "grid-cols-2" : "grid-cols-1"}`}>
-                <Button
-                    variant={tab === "masuk" ? "default" : "outline"}
+            {/* Tab teks tipis (bukan tombol) supaya tidak menyerupai tombol submit "Masuk" di bawahnya */}
+            <div className={`mb-6 flex items-center justify-center gap-8 border-b ${daftarAktif ? "" : "hidden"}`}>
+                <button
+                    type="button"
                     onClick={() => setTab("masuk")}
+                    className={`-mb-px border-b-2 px-1 pb-2.5 pt-1 text-sm font-semibold transition-colors ${
+                        tab === "masuk"
+                            ? "border-primary text-foreground"
+                            : "border-transparent text-muted-foreground hover:text-foreground"
+                    }`}
                 >
                     Masuk
-                </Button>
+                </button>
                 {daftarAktif && (
-                    <Button
-                        variant={tab === "daftar" ? "default" : "outline"}
+                    <button
+                        type="button"
                         onClick={() => setTab("daftar")}
+                        className={`-mb-px border-b-2 px-1 pb-2.5 pt-1 text-sm font-semibold transition-colors ${
+                            tab === "daftar"
+                                ? "border-primary text-foreground"
+                                : "border-transparent text-muted-foreground hover:text-foreground"
+                        }`}
                     >
                         Daftar
-                    </Button>
+                    </button>
                 )}
             </div>
             {tab === "masuk" ? <SignInForm /> : <SignUpForm />}
