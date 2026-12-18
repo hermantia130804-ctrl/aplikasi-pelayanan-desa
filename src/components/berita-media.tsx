@@ -38,19 +38,33 @@ const extractIgCode = (url: string | null): string | null => {
  * - Mengklik di luar semua kartu → semua video berhenti.
  * - TikTok selesai → player di-remount, tombol play muncul lagi.
  *
+ * GOOGLE DRIVE (khusus):
+ * - Player /preview Google Drive sering tampil LAYAR HITAM saat pertama
+ *   dimuat (thumbnail video tidak ikut), dan thumbnail Drive berukuran 4:3
+ *   sehingga TERPOTONG bila dipaksa penuh ke kotak 16:9.
+ * - Solusinya: kartu menampilkan THUMBNAIL asli dari Drive lewat proxy
+ *   /api/drive-thumbnail (object-contain → tidak terpotong) + tombol play.
+ *   Proxy diperlukan karena link thumbnail Drive redirect ke
+ *   lh3.googleusercontent.com yang sering di-rate-limit (429) bila
+ *   diminta langsung dari browser pengunjung.
+ *   Player /preview baru dipasang SETELAH thumbnail diklik, dan di-unmount
+ *   kembali ke thumbnail saat kartu tidak aktif → video benar-benar
+ *   berhenti.
+ * - Jika thumbnail gagal dimuat (file belum dibagikan publik / Drive
+ *   error), kartu otomatis jatuh ke player /preview agar video tetap
+ *   bisa diputar.
+ *
  * Klik dua kali pada kartu = layar penuh; klik dua kali lagi = normal (Esc juga).
  */
 export function BeritaGrid({ items }: { items: BeritaItem[] }) {
     const [activeId, setActiveId] = useState<string | null>(null);
     const [ttKeys, setTtKeys] = useState<Record<string, number>>({});
     const [igKeys, setIgKeys] = useState<Record<string, number>>({});
-    const [driveKeys, setDriveKeys] = useState<Record<string, number>>({});
     const tiktokRefs = useRef<Map<string, HTMLIFrameElement>>(new Map());
     const igRefs = useRef<Map<string, HTMLIFrameElement>>(new Map());
     const driveRefs = useRef<Map<string, HTMLIFrameElement>>(new Map());
-    // Kartu IG/Drive yang videonya pernah benar-benar diputar (klik di dalam iframe)
+    // Kartu IG yang videonya pernah benar-benar diputar (klik di dalam iframe)
     const playedIgsRef = useRef<Set<string>>(new Set());
-    const playedDrivesRef = useRef<Set<string>>(new Set());
 
     const reportPlaying = useCallback((id: string) => {
         setActiveId((cur) => (cur === id ? cur : id));
@@ -101,7 +115,6 @@ export function BeritaGrid({ items }: { items: BeritaItem[] }) {
     const playIframeCard = useCallback((cardId: string) => {
         const it = items.find((i) => i.beritaId === cardId);
         if (it?.instagramUrl) playedIgsRef.current.add(cardId); // tandai pernah diputar
-        if (it?.driveId) playedDrivesRef.current.add(cardId);
         reportPlaying(cardId);
     }, [items, reportPlaying]);
 
@@ -147,24 +160,9 @@ export function BeritaGrid({ items }: { items: BeritaItem[] }) {
             }
             return changed ? next : prev;
         });
-        // Google Drive: sama seperti Instagram (cross-origin, tidak bisa di-pause)
-        // -> iframe di-remount ke preview agar video berhenti
-        setDriveKeys((prev) => {
-            const next = { ...prev };
-            let changed = false;
-            for (const it of items) {
-                if (
-                    it.driveId &&
-                    it.beritaId !== activeId &&
-                    playedDrivesRef.current.has(it.beritaId)
-                ) {
-                    playedDrivesRef.current.delete(it.beritaId);
-                    next[it.beritaId] = (prev[it.beritaId] ?? 0) + 1;
-                    changed = true;
-                }
-            }
-            return changed ? next : prev;
-        });
+        // Google Drive: kartu tidak aktif → otomatis kembali ke thumbnail
+        // (lihat efek isActive di BeritaCard → iframe /preview di-unmount,
+        // video benar-benar berhenti tanpa perlu API apa pun).
     }, [activeId, items]);
 
     // ===== Klik di luar semua kartu → semua video berhenti =====
@@ -187,7 +185,6 @@ export function BeritaGrid({ items }: { items: BeritaItem[] }) {
                     isActive={activeId === b.beritaId}
                     onPlaying={reportPlaying}
                     igKey={igKeys[b.beritaId] ?? 0}
-                    driveKey={driveKeys[b.beritaId] ?? 0}
                     ttKey={ttKeys[b.beritaId] ?? 0}
                     tiktokRefs={tiktokRefs}
                     igRefs={igRefs}
@@ -230,7 +227,6 @@ function BeritaCard({
     isActive,
     onPlaying,
     igKey,
-    driveKey,
     ttKey,
     tiktokRefs,
     igRefs,
@@ -240,19 +236,35 @@ function BeritaCard({
     isActive: boolean;
     onPlaying: (id: string) => void;
     igKey: number;
-    driveKey: number;
     ttKey: number;
     tiktokRefs: React.RefObject<Map<string, HTMLIFrameElement>>;
     igRefs: React.RefObject<Map<string, HTMLIFrameElement>>;
     driveRefs: React.RefObject<Map<string, HTMLIFrameElement>>;
 }) {
     const [ytPlaying, setYtPlaying] = useState(false);
+    const [drivePlaying, setDrivePlaying] = useState(false);
+    const [drivePosterError, setDrivePosterError] = useState(false);
+    const driveImgRef = useRef<HTMLImageElement | null>(null);
     const { ref: cardRef, isFs, toggle } = useFullscreen();
 
-    // YouTube berhenti (kembali ke thumbnail) saat kartu ini tidak aktif
+    // YouTube & Google Drive berhenti (kembali ke thumbnail/poster) saat
+    // kartu ini tidak aktif. Untuk Drive, iframe /preview di-unmount →
+    // video benar-benar berhenti.
     useEffect(() => {
-        if (!isActive) setYtPlaying(false);
+        if (!isActive) {
+            setYtPlaying(false);
+            setDrivePlaying(false);
+        }
     }, [isActive]);
+
+    // Thumbnail Drive bisa saja SUDAH gagal memuat sebelum handler onError
+    // React terpasang (gambar dirender saat SSR, error terjadi sebelum
+    // hidrasi). Cek sekali saat mount: bila gambar sudah selesai dimuat
+    // tapi naturalWidth = 0 → berarti gagal → jatuh ke player /preview.
+    useEffect(() => {
+        const el = driveImgRef.current;
+        if (el && el.complete && el.naturalWidth === 0) setDrivePosterError(true);
+    }, []);
 
     const igCode = extractIgCode(item.instagramUrl);
 
@@ -262,6 +274,7 @@ function BeritaCard({
     const onCardClick = () => {
         onPlaying(item.beritaId);
         if (item.ytId) setYtPlaying(true);
+        if (item.driveId) setDrivePlaying(true);
     };
 
     // ===== Media =====
@@ -310,14 +323,12 @@ function BeritaCard({
                 />
             </div>
         );
-    } else if (item.driveId) {
-        // Google Drive: player resmi /preview — preview/thumbnail video asli
-        // tampil langsung, play native 1x klik di dalam player. Saat video lain
-        // aktif, driveKey bertambah -> iframe di-remount -> video Drive berhenti.
+    } else if (item.driveId && drivePlaying && isActive) {
+        // Google Drive sedang diputar: player resmi /preview, dipasang HANYA
+        // setelah thumbnail diklik (menghindari layar hitam saat muat awal).
         media = (
-            <div className={isFs ? "h-[62vh] bg-slate-900" : "aspect-video bg-slate-900"}>
+            <div className={isFs ? "h-[62vh] bg-black" : "aspect-video bg-black"}>
                 <iframe
-                    key={driveKey}
                     ref={(el) => {
                         if (el) driveRefs.current?.set(item.beritaId, el);
                         else driveRefs.current?.delete(item.beritaId);
@@ -327,6 +338,48 @@ function BeritaCard({
                     allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                     className="w-full h-full border-0"
                 />
+            </div>
+        );
+    } else if (item.driveId) {
+        // Google Drive: thumbnail ASLI dari Drive sebagai poster + tombol play.
+        // object-contain → gambar penuh terlihat, TIDAK TERPOTONG (thumbnail
+        // Drive umumnya 4:3). Jika thumbnail gagal dimuat (file belum publik),
+        // otomatis jatuh ke player /preview agar video tetap bisa diputar.
+        media = (
+            <div
+                className={
+                    isFs
+                        ? "group relative h-[62vh] w-full overflow-hidden bg-black"
+                        : "group relative block w-full aspect-video overflow-hidden bg-black"
+                }
+            >
+                {drivePosterError ? (
+                    <iframe
+                        ref={(el) => {
+                            if (el) driveRefs.current?.set(item.beritaId, el);
+                            else driveRefs.current?.delete(item.beritaId);
+                        }}
+                        src={`https://drive.google.com/file/d/${item.driveId}/preview`}
+                        title={item.judul}
+                        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                        className="w-full h-full border-0"
+                    />
+                ) : (
+                    <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                            ref={driveImgRef}
+                            src={`/api/drive-thumbnail?id=${item.driveId}`}
+                            alt={item.judul}
+                            onError={() => setDrivePosterError(true)}
+                            className="w-full h-full object-contain"
+                            loading="lazy"
+                        />
+                        <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/50">
+                            <PlayCircle className="size-14 text-white drop-shadow-lg transition-transform group-hover:scale-110" />
+                        </span>
+                    </>
+                )}
             </div>
         );
     } else if (igCode) {

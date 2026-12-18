@@ -45,7 +45,7 @@ export default async function KelolaBeritaPage() {
     <div className="relative h-40 w-full"><Image src={`https://img.youtube.com/vi/${b.youtubeId}/hqdefault.jpg`} alt={b.judul} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover" /></div>
 )}
 {!b.gambarUrl && !b.youtubeId && b.driveId && (
-    <div className="relative h-40 w-full bg-slate-800"><img src={`https://drive.google.com/thumbnail?id=${b.driveId}&sz=w400`} alt={b.judul} className="h-40 w-full object-cover" /></div>
+    <div className="relative h-40 w-full bg-slate-900 flex items-center justify-center"><img src={`/api/drive-thumbnail?id=${b.driveId}`} alt={b.judul} className="h-40 w-full object-contain" /></div>
 )}
                                     <div className="p-4 flex flex-col gap-1">
                                         <p className="text-xs text-muted-foreground">

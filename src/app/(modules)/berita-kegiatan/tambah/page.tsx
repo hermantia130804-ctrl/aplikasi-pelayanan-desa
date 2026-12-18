@@ -21,6 +21,7 @@ export default function TambahBeritaPage() {
                             gambarUrl: "",
                             youtubeUrl: "",
                             sosmedUrl: "",
+                            driveUrl: "",
                             tanggalKegiatan: new Date().toISOString().slice(0, 10),
                         }}
                     />
