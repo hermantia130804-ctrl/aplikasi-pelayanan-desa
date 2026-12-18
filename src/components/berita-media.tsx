@@ -39,19 +39,18 @@ const extractIgCode = (url: string | null): string | null => {
  * - TikTok selesai → player di-remount, tombol play muncul lagi.
  *
  * GOOGLE DRIVE (khusus):
- * - Player /preview Google Drive sering tampil LAYAR HITAM saat pertama
- *   dimuat (thumbnail video tidak ikut), dan thumbnail Drive berukuran
- *   tidak selalu 16:9 (bisa 4:3) sehingga TERPOTONG bila dipaksa penuh
- *   ke kotak 16:9.
- * - Solusinya: kartu menampilkan THUMBNAIL asli dari Drive lewat proxy
- *   /api/drive-thumbnail + tombol play, dengan KOTAK MEDIA yang mengikuti
- *   rasio asli thumbnail (didapat dari onLoad) → tidak terpotong DAN
- *   tanpa bar hitam. Player /preview baru dipasang SETELAH thumbnail
- *   diklik, dan di-unmount kembali ke thumbnail saat kartu tidak
- *   aktif → video benar-benar berhenti.
- * - Jika thumbnail gagal dimuat (file belum dibagikan publik / Drive
- *   error), kartu otomatis jatuh ke player /preview agar video tetap
- *   bisa diputar.
+ * - Player /preview Google Drive (iframe) punya UI bawaan besar & mengganggu
+ *   di HP (tombol pause + panel kontrol di TENGAH layar) dan TIDAK BISA
+ *   autoplay → harus klik 2x. Karena itu Drive TIDAK memakai iframe /preview,
+ *   melainkan <video> NATIVE yang men-streaming file lewat proxy
+ *   /api/drive-file → 1x klik kartu = LANGSUNG AUTOPLAY dengan kontrol
+ *   native HP yang bersih (dan rasio asli video, tanpa bar hitam).
+ * - Kartu menampilkan THUMBNAIL asli dari Drive lewat proxy
+ *   /api/drive-thumbnail (TANPA tombol besar di tengah — cukup badge kecil
+ *   di pojok), dengan kotak media mengikuti rasio asli → tidak terpotong.
+ * - Jika thumbnail gagal dimuat (file belum publik) ATAU streaming video
+ *   gagal (privat / Drive membalas HTML), kartu otomatis jatuh ke player
+ *   /preview agar video tetap bisa diputar.
  *
  * Klik dua kali pada kartu = layar penuh; klik dua kali lagi = normal (Esc juga).
  */
@@ -243,6 +242,9 @@ function BeritaCard({
     const [ytPlaying, setYtPlaying] = useState(false);
     const [drivePlaying, setDrivePlaying] = useState(false);
     const [drivePosterError, setDrivePosterError] = useState(false);
+    // Streaming native <video> gagal (file privat / Drive balas HTML) →
+    // jatuh ke player /preview sebagai fallback terakhir
+    const [driveVideoError, setDriveVideoError] = useState(false);
     // Rasio asli thumbnail/video Drive (mis. 4/3) — dipakai agar kotak media
     // mengikuti bentuk asli video sehingga TIDAK ada bar hitam samping/atas.
     const [driveRatio, setDriveRatio] = useState<number | null>(null);
@@ -256,6 +258,7 @@ function BeritaCard({
         if (!isActive) {
             setYtPlaying(false);
             setDrivePlaying(false);
+            setDriveVideoError(false);
         }
     }, [isActive]);
 
@@ -331,27 +334,53 @@ function BeritaCard({
                 />
             </div>
         );
-    } else if (item.driveId && drivePlaying && isActive) {
-        // Google Drive sedang diputar: player resmi /preview, dipasang HANYA
-        // setelah thumbnail diklik (menghindari layar hitam saat muat awal).
-        // Kotak player mengikuti rasio asli video (dari thumbnail) → tanpa
-        // bar hitam mengganggu; default 16:9 selama rasio belum diketahui.
+    } else if (item.driveId && drivePlaying && isActive && !driveVideoError) {
+        // Google Drive sedang diputar: <video> NATIVE streaming lewat proxy
+        // /api/drive-file → 1x klik kartu = LANGSUNG play (autoplay), kontrol
+        // native HP yang bersih (bukan UI besar Drive di tengah layar),
+        // fullscreen tetap bisa lewat tombol native di dalam <video>.
+        // Kotak mengikuti rasio asli (dari thumbnail/metadata video).
         media = isFs ? (
             <div className="flex h-[62vh] w-full items-center justify-center overflow-hidden bg-black">
                 <div className="h-full max-w-full" style={{ aspectRatio: String(driveRatio ?? 16 / 9) }}>
-                    <iframe
-                        ref={(el) => {
-                            if (el) driveRefs.current?.set(item.beritaId, el);
-                            else driveRefs.current?.delete(item.beritaId);
-                        }}
-                        src={`https://drive.google.com/file/d/${item.driveId}/preview`}
+                    <video
+                        src={`/api/drive-file?id=${item.driveId}`}
                         title={item.judul}
-                        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                        className="h-full w-full border-0"
+                        controls
+                        autoPlay
+                        playsInline
+                        preload="metadata"
+                        className="h-full w-full"
+                        onLoadedMetadata={(e) => {
+                            const v = e.currentTarget;
+                            if (v.videoWidth > 0) setDriveRatio(v.videoWidth / v.videoHeight);
+                        }}
+                        onError={() => setDriveVideoError(true)}
                     />
                 </div>
             </div>
         ) : (
+            <div className="w-full bg-black" style={{ aspectRatio: String(driveRatio ?? 16 / 9) }}>
+                <video
+                    src={`/api/drive-file?id=${item.driveId}`}
+                    title={item.judul}
+                    controls
+                    autoPlay
+                    playsInline
+                    preload="metadata"
+                    className="h-full w-full"
+                    onLoadedMetadata={(e) => {
+                        const v = e.currentTarget;
+                        if (v.videoWidth > 0) setDriveRatio(v.videoWidth / v.videoHeight);
+                    }}
+                    onError={() => setDriveVideoError(true)}
+                />
+            </div>
+        );
+    } else if (item.driveId && drivePlaying && isActive && driveVideoError) {
+        // Fallback terakhir: streaming gagal (privat/Drive balas HTML) →
+        // pakai player /preview resmi Drive agar video tetap bisa diputar.
+        media = (
             <div className="w-full bg-black" style={{ aspectRatio: String(driveRatio ?? 16 / 9) }}>
                 <iframe
                     ref={(el) => {
@@ -396,8 +425,8 @@ function BeritaCard({
                                 className="h-full w-full object-contain"
                                 loading="lazy"
                             />
-                            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/50">
-                                <PlayCircle className="size-14 text-white drop-shadow-lg transition-transform group-hover:scale-110" />
+                            <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">
+                                <PlayCircle className="size-3.5" /> Video
                             </span>
                         </>
                     )}
@@ -431,8 +460,8 @@ function BeritaCard({
                             className="h-full w-full object-contain"
                             loading="lazy"
                         />
-                        <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/50">
-                            <PlayCircle className="size-14 text-white drop-shadow-lg transition-transform group-hover:scale-110" />
+                        <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">
+                            <PlayCircle className="size-3.5" /> Video
                         </span>
                     </>
                 )}
