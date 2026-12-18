@@ -3,6 +3,7 @@ import Image from "next/image";
 import { ModeToggle } from "@/components/mode-toggle";
 import { AuthTabs } from "@/components/auth-tabs";
 import { findCurrentSessionService } from "@/lib/server/services/session";
+import { getPendaftaranAktifService } from "@/lib/server/services/desa";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,11 @@ export default async function MasukPage({ searchParams }: MasukPageProps) {
   if (session?.user) redirect("/dashboard");
 
   const { tab } = await searchParams;
-  const initialTab = tab === "daftar" ? "daftar" : "masuk";
+  // Halaman LOGIN selalu aktif. Tab DAFTAR bisa dimatikan admin dari menu
+  // "Kelola Desa" → tab disembunyikan & akses ?tab=daftar diarahkan ke login.
+  const pendaftaranAktif = await getPendaftaranAktifService();
+  const wantDaftar = tab === "daftar";
+  const initialTab = pendaftaranAktif && wantDaftar ? "daftar" : "masuk";
 
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
@@ -31,7 +36,7 @@ export default async function MasukPage({ searchParams }: MasukPageProps) {
         </div>
         <div className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-sm">
-            <AuthTabs key={initialTab} initialTab={initialTab} />
+            <AuthTabs key={initialTab} initialTab={initialTab} daftarAktif={pendaftaranAktif} />
           </div>
         </div>
       </div>

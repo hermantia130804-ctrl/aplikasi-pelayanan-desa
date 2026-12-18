@@ -15,6 +15,7 @@ import { verifyPasswordHash } from "../utils/password";
 import { deleteSessionTokenCookie, setSessionTokenCookie } from "../utils/session";
 import { getClientIp } from "../utils/client-info";
 import { rateLimit, resetRateLimit } from "../utils/rate-limit";
+import { getPendaftaranAktifService } from "../services/desa";
 
 // Konfigurasi rate limit untuk signIn (#10).
 // - 5 percobaan / 15 menit per IP  → cegah brute-force dari satu sumber.
@@ -103,6 +104,15 @@ export const signInAction = async (payload: TSignInSchema) => {
 export const signUpAction = async (payload: TCreateUserSchema) => {
     try {
         const message = MESSAGE.AUTH;
+        // ===== Pendaftaran bisa dimatikan admin (menu "Kelola Desa") =====
+        // Halaman LOGIN tidak pernah terpengaruh — hanya pendaftaran baru.
+        const pendaftaranAktif = await getPendaftaranAktifService();
+        if (!pendaftaranAktif) {
+            throw new ApiError(
+                status.FORBIDDEN,
+                "Pendaftaran akun sedang ditutup oleh admin. Silakan hubungi kantor desa."
+            );
+        }
         const { data } = await findUserByEmailService(payload.email);
         if (data) throw new ApiError(status.BAD_REQUEST, message.SIGN_UP_ALREADY_EXISTS);
         // ===== Keamanan (#2) =====

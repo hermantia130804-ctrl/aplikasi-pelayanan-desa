@@ -737,3 +737,26 @@ enum StatusCekBansos {
   SELESAI
 }
 
+
+// Profil desa: alamat, jam layanan, telp/WA, email — tampil di halaman
+// publik "Hubungi Kami", section "Lokasi & Kontak" di Beranda, dan footer.
+// Satu baris saja (id tetap "utama").
+model DesaProfil {
+  id         String   @id @default("utama")
+  alamat     String   @default("")
+  jamLayanan String   @map("jam_layanan") @default("")
+  teleponWa  String   @map("telepon_wa") @default("")
+  email      String   @default("")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("desa_profil")
+}
+
+// Pengaturan aplikasi key-value (mis. pendaftaran_aktif = "true"/"false").
+model Pengaturan {
+  kunci     String   @id
+  nilai     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("pengaturan")
+}

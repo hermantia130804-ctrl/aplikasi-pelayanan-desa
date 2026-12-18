@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { prisma } from "@/lib/prisma";
+import { getDesaProfilService } from "@/lib/server/services/desa";
 import { StrukturSlider } from "@/components/struktur-slider";
 import { ArrowRight, ShieldCheck, MapPin, Phone, Users, Map, Landmark } from "lucide-react";
 import { unstable_cache } from "next/cache";
@@ -61,6 +62,8 @@ const keunggulan = [
 
 export default async function PublicHomePage() {
     const { totalPengguna, totalPermohonan } = await getStatistikPermohonan();
+    // Kontak dikelola admin lewat menu "Kelola Desa"
+    const profilDesa = await getDesaProfilService();
 
     return (
         <div>
@@ -314,9 +317,9 @@ export default async function PublicHomePage() {
                         </div>
                         <div className="flex flex-col gap-4">
                             {[
-                                { icon: MapPin, judul: "Alamat Kantor Desa", isi: "Jl. K.H Abdul Hamid, Desa Sukamaju, Kec. Cibungbulang, Kab. Bogor 16630" },
-                                { icon: Phone, judul: "Telepon / WhatsApp", isi: "+62 812-8569-9854" },
-                                { icon: ShieldCheck, judul: "Jam Layanan", isi: "Senin – Jumat, 08.00 – 14.00 WIB" },
+                                { icon: MapPin, judul: "Alamat Kantor Desa", isi: profilDesa.alamat },
+                                { icon: Phone, judul: "Telepon / WhatsApp", isi: profilDesa.teleponWa || "Belum diisi" },
+                                { icon: ShieldCheck, judul: "Jam Layanan", isi: profilDesa.jamLayanan },
                             ].map((c) => (
                                 <div key={c.judul} className="flex items-start gap-4 rounded-2xl border bg-card p-5 shadow-sm">
                                     <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">

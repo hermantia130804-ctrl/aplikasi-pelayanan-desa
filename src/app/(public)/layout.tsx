@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ModeToggle } from "@/components/mode-toggle";
 import { findCurrentSessionService } from "@/lib/server/services/session";
+import { getDesaProfilService } from "@/lib/server/services/desa";
 import { PublicMobileMenu } from "@/components/public-mobile-menu";
 import { ScrollToTop } from "@/components/scroll-to-top";
 import { IdleGuard } from "@/components/idle-guard";
@@ -11,6 +12,8 @@ import { SplashScreen } from "@/components/splash-screen";
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
     const session = await findCurrentSessionService();
+    // Kontak footer dikelola admin lewat menu "Kelola Desa"
+    const profilDesa = await getDesaProfilService();
 
     const menu = [
         { label: "Beranda", url: "/" },
@@ -117,9 +120,9 @@ export default async function PublicLayout({ children }: { children: React.React
                     </div>
                     <div>
                         <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Kontak</p>
-                        <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-                            <li>Jl. K.H Abdul Hamid, Sukamaju, Cibungbulang, Kab. Bogor 16630</li>
-                            <li>+62 812-8569-9854</li>
+                        <ul className="mt-3 space-y-2 whitespace-pre-line text-sm text-muted-foreground">
+                            <li>{profilDesa.alamat}</li>
+                            <li>{profilDesa.teleponWa || "Belum diisi"}</li>
                         </ul>
                     </div>
                 </div>

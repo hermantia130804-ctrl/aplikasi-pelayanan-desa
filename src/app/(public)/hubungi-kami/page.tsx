@@ -1,10 +1,16 @@
 import { Metadata } from "next";
+import { getDesaProfilService } from "@/lib/server/services/desa";
 
 export const metadata: Metadata = {
   title: "Hubungi Kami | Desa Sukamaju",
 };
 
-export default function HubungiKamiPage() {
+export const dynamic = "force-dynamic";
+
+export default async function HubungiKamiPage() {
+  // Alamat/jam layanan/telp/email dikelola admin lewat menu "Kelola Desa"
+  const profil = await getDesaProfilService();
+
   return (
     <div className="flex flex-1 flex-col">
       <div className="@container/main flex flex-1 flex-col gap-2">
@@ -20,38 +26,32 @@ export default function HubungiKamiPage() {
             <div className="rounded-xl border bg-card p-4 shadow-sm md:p-6">
               <div className="text-3xl">📍</div>
               <h2 className="mt-2 font-semibold">Alamat Kantor Desa</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Kantor Desa Sukamaju<br />
-                Jl. K.H Abdul Hamid<br />
-                Kec. Cibungbulang, Kab. Bogor 16630
+              <p className="mt-1 text-sm whitespace-pre-line text-muted-foreground">
+                {profil.alamat}
               </p>
             </div>
 
             <div className="rounded-xl border bg-card p-4 shadow-sm md:p-6">
               <div className="text-3xl">🕐</div>
               <h2 className="mt-2 font-semibold">Jam Layanan</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Senin - Jumat: 08.00 - 14.00 WIB<br />
-                Sabtu - Minggu: Libur<br />
-                <span className="text-xs">Layanan online: 24 jam</span>
+              <p className="mt-1 text-sm whitespace-pre-line text-muted-foreground">
+                {profil.jamLayanan}
               </p>
             </div>
 
             <div className="rounded-xl border bg-card p-4 shadow-sm md:p-6">
               <div className="text-3xl">📞</div>
               <h2 className="mt-2 font-semibold">Telepon / WhatsApp</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Isi nomor telepon kantor desa di sini<br />
-                <span className="text-xs">(edit di file halaman ini)</span>
+              <p className="mt-1 text-sm whitespace-pre-line text-muted-foreground">
+                {profil.teleponWa || <span className="italic text-xs">Belum diisi</span>}
               </p>
             </div>
 
             <div className="rounded-xl border bg-card p-4 shadow-sm md:p-6">
               <div className="text-3xl">📧</div>
               <h2 className="mt-2 font-semibold">Email</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Isi email resmi desa di sini<br />
-                <span className="text-xs">(edit di file halaman ini)</span>
+              <p className="mt-1 text-sm whitespace-pre-line text-muted-foreground">
+                {profil.email || <span className="italic text-xs">Belum diisi</span>}
               </p>
             </div>
           </div>
