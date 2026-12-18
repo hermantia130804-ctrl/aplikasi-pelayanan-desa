@@ -39,7 +39,7 @@ export default async function KelolaBeritaPage() {
                             {beritaList.map((b) => (
                                 <div key={b.beritaId} className="overflow-hidden rounded-xl border bg-card shadow-sm">
                                     {b.gambarUrl && (
-    <div className="relative h-40 w-full"><Image src={b.gambarUrl} alt={b.judul} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover" /></div>
+    <div className="relative h-40 w-full bg-slate-100 flex items-center justify-center"><Image src={b.gambarUrl} alt={b.judul} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-contain" /></div>
 )}
 {!b.gambarUrl && b.youtubeId && (
     <div className="relative h-40 w-full"><Image src={`https://img.youtube.com/vi/${b.youtubeId}/hqdefault.jpg`} alt={b.judul} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover" /></div>

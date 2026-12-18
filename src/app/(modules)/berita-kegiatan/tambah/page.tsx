@@ -19,6 +19,7 @@ export default function TambahBeritaPage() {
                             judul: "",
                             isi: "",
                             gambarUrl: "",
+                            driveImageUrl: "",
                             youtubeUrl: "",
                             sosmedUrl: "",
                             driveUrl: "",

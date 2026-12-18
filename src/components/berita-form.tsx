@@ -18,13 +18,14 @@ const schema = z.object({
     judul: z.string().min(5, "Judul minimal 5 karakter"),
     isi: z.string().min(20, "Isi berita minimal 20 karakter"),
     gambarUrl: z.string().optional(),
+    driveImageUrl: z.string().optional(),
     youtubeUrl: z.string().optional(),
     sosmedUrl: z.string().optional(),
     driveUrl: z.string().optional(),
     tanggalKegiatan: z.string().min(1, "Tanggal kegiatan wajib diisi"),
 }).refine(
-    (d) => !!d.gambarUrl || !!d.youtubeUrl || !!d.sosmedUrl || !!d.driveUrl,
-    { message: "Isi minimal satu: gambar, YouTube, TikTok/Instagram, atau Google Drive", path: ["isi"] }
+    (d) => !!d.gambarUrl || !!d.driveImageUrl || !!d.youtubeUrl || !!d.sosmedUrl || !!d.driveUrl,
+    { message: "Isi minimal satu: gambar, link gambar Google Drive, YouTube, TikTok/Instagram, atau Google Drive", path: ["isi"] }
 );
 
 type BeritaFormProps = {
@@ -33,6 +34,7 @@ type BeritaFormProps = {
         judul: string;
         isi: string;
         gambarUrl: string;
+        driveImageUrl: string;
         youtubeUrl: string;
         sosmedUrl: string;
         driveUrl: string;
@@ -58,6 +60,7 @@ export function BeritaForm({ beritaId, defaultValues }: BeritaFormProps) {
                 judul: values.judul,
                 isi: values.isi,
                 gambarUrl: values.gambarUrl || undefined,
+                driveImageUrl: values.driveImageUrl || undefined,
                 youtubeUrl: values.youtubeUrl || undefined,
                 sosmedUrl: values.sosmedUrl || undefined,
                 driveUrl: values.driveUrl || undefined,
@@ -111,6 +114,20 @@ export function BeritaForm({ beritaId, defaultValues }: BeritaFormProps) {
                     </FormItem>
                 )} />
 
+                <FormField control={form.control} name="driveImageUrl" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Link Gambar Google Drive (Opsional)</FormLabel>
+                        <FormControl>
+                            <Input placeholder="Tempel link share gambar Drive, contoh: https://drive.google.com/file/d/xxxx/view?usp=sharing" {...field} />
+                        </FormControl>
+                        <p className="text-xs text-muted-foreground">
+                            Alternatif tanpa upload: tempel link share gambar dari Google Drive (file harus di-share
+                            {" "}&quot;Anyone with the link&quot;). Jika diisi, link ini dipakai sebagai gambar berita.
+                        </p>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+
                 <FormField control={form.control} name="youtubeUrl" render={({ field }) => (
                     <FormItem>
                         <FormLabel>Link Video YouTube (Opsional)</FormLabel>
@@ -127,7 +144,7 @@ export function BeritaForm({ beritaId, defaultValues }: BeritaFormProps) {
                         <FormControl>
                             <Input placeholder="Paste link TikTok atau Instagram (reel/post) di sini" {...field} />
                         </FormControl>
-                        <p className="text-xs text-muted-foreground">Isi minimal satu: gambar, YouTube, TikTok/Instagram, atau Google Drive</p>
+                        <p className="text-xs text-muted-foreground">Isi minimal satu: gambar, link gambar Google Drive, YouTube, TikTok/Instagram, atau Google Drive</p>
                         <FormMessage />
                     </FormItem>
                 )} />

@@ -21,7 +21,20 @@ import { createBeritaSchema, updateBeritaSchema } from "@/lib/validators/berita"
 // TikTok: https://www.tiktok.com/@user/video/1234567890
 // Instagram reel: https://www.instagram.com/reel/CODE/
 // Instagram post: https://www.instagram.com/p/CODE/
-// Google Drive: https://drive.google.com/file/d/FILE_ID/view?usp=sharing
+// Google Drive video: https://drive.google.com/file/d/FILE_ID/view?usp=sharing
+// Google Drive image: sama formatnya — gambarUrl diarahkan ke proxy /api/drive-image
+const DRIVE_ID_RE = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/;
+
+function extractDriveFileId(url?: string): string | null {
+    if (!url) return null;
+    const u = url.trim();
+    const m = u.match(DRIVE_ID_RE);
+    if (m) return m[1];
+    // Jika sudah berupa FILE_ID langsung
+    if (/^[\w-]{20,}$/.test(u)) return u;
+    return null;
+}
+
 function parseMediaUrls(youtubeUrl?: string, sosmedUrl?: string, driveUrl?: string): {
   youtubeId: string | null;
   tiktokId: string | null;
@@ -53,15 +66,23 @@ function parseMediaUrls(youtubeUrl?: string, sosmedUrl?: string, driveUrl?: stri
   }
 
   if (driveUrl) {
-    const u = driveUrl.trim();
-    // Format link share: /file/d/FILE_ID/...
-    const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/);
-    if (m) driveId = m[1];
-    // Jika sudah berupa FILE_ID langsung
-    else if (/^[\w-]{20,}$/.test(u)) driveId = u;
+    const m = extractDriveFileId(driveUrl);
+    if (m) driveId = m;
   }
 
   return { youtubeId, tiktokId, instagramUrl, driveId };
+}
+
+/**
+ * Tentukan gambarUrl final:
+ * - Jika petugas menempel LINK GAMBAR Google Drive → pakai proxy
+ *   /api/drive-image?id=FILE_ID (lebih andal daripada direct link).
+ * - Jika tidak → pakai hasil upload blob (gambarUrl) seperti biasa.
+ */
+function resolveGambarUrl(gambarUrl?: string, driveImageUrl?: string): string | null {
+    const driveImageId = extractDriveFileId(driveImageUrl);
+    if (driveImageId) return `/api/drive-image?id=${driveImageId}`;
+    return gambarUrl ?? null;
 }
 
 const requireStaff = async () => {
@@ -84,7 +105,7 @@ export const createBeritaAction = async (payload: unknown) => {
       judul: parsed.judul,
       slug,
       isi: parsed.isi,
-      gambarUrl: parsed.gambarUrl ?? null,
+      gambarUrl: resolveGambarUrl(parsed.gambarUrl, parsed.driveImageUrl),
       youtubeId,
       tiktokId,
       instagramUrl,
@@ -109,7 +130,7 @@ export const updateBeritaAction = async (id: string, payload: unknown) => {
     const data = await updateBeritaService(id, {
       judul: parsed.judul,
       isi: parsed.isi,
-      gambarUrl: parsed.gambarUrl ?? null,
+      gambarUrl: resolveGambarUrl(parsed.gambarUrl, parsed.driveImageUrl),
       youtubeId,
       tiktokId,
       instagramUrl,
@@ -129,9 +150,10 @@ export const deleteBeritaAction = async (id: string) => {
   try {
     await requireStaff();
 
-    // Hapus gambar dari Blob juga
+    // Hapus gambar dari Blob juga (hanya blob upload; gambar proxy Drive
+    // tidak menyimpan berkas di Blob sehingga tidak perlu dihapus)
     const berita = await findBeritaByIdService(id);
-    if (berita?.gambarUrl) {
+    if (berita?.gambarUrl && !berita.gambarUrl.startsWith("/api/")) {
       try { await del(berita.gambarUrl); } catch (e) { console.error(e); }
     }
 

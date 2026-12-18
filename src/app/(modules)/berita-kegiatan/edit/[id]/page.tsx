@@ -25,7 +25,10 @@ export default async function EditBeritaPage({ params }: { params: Promise<{ id:
                         defaultValues={{
                             judul: data.judul,
                             isi: data.isi,
-                            gambarUrl: data.gambarUrl ?? "",
+                            gambarUrl: data.gambarUrl && !data.gambarUrl.startsWith("/api/drive-image") ? data.gambarUrl : "",
+                            driveImageUrl: data.gambarUrl?.startsWith("/api/drive-image")
+                                ? `https://drive.google.com/file/d/${data.gambarUrl.split("id=")[1] ?? ""}/view`
+                                : "",
                             youtubeUrl: data.youtubeId ?? "",
                             sosmedUrl: data.instagramUrl ?? "",
                             driveUrl: data.driveId ? `https://drive.google.com/file/d/${data.driveId}/view` : "",

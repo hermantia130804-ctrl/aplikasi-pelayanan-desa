@@ -40,16 +40,15 @@ const extractIgCode = (url: string | null): string | null => {
  *
  * GOOGLE DRIVE (khusus):
  * - Player /preview Google Drive sering tampil LAYAR HITAM saat pertama
- *   dimuat (thumbnail video tidak ikut), dan thumbnail Drive berukuran 4:3
- *   sehingga TERPOTONG bila dipaksa penuh ke kotak 16:9.
+ *   dimuat (thumbnail video tidak ikut), dan thumbnail Drive berukuran
+ *   tidak selalu 16:9 (bisa 4:3) sehingga TERPOTONG bila dipaksa penuh
+ *   ke kotak 16:9.
  * - Solusinya: kartu menampilkan THUMBNAIL asli dari Drive lewat proxy
- *   /api/drive-thumbnail (object-contain → tidak terpotong) + tombol play.
- *   Proxy diperlukan karena link thumbnail Drive redirect ke
- *   lh3.googleusercontent.com yang sering di-rate-limit (429) bila
- *   diminta langsung dari browser pengunjung.
- *   Player /preview baru dipasang SETELAH thumbnail diklik, dan di-unmount
- *   kembali ke thumbnail saat kartu tidak aktif → video benar-benar
- *   berhenti.
+ *   /api/drive-thumbnail + tombol play, dengan KOTAK MEDIA yang mengikuti
+ *   rasio asli thumbnail (didapat dari onLoad) → tidak terpotong DAN
+ *   tanpa bar hitam. Player /preview baru dipasang SETELAH thumbnail
+ *   diklik, dan di-unmount kembali ke thumbnail saat kartu tidak
+ *   aktif → video benar-benar berhenti.
  * - Jika thumbnail gagal dimuat (file belum dibagikan publik / Drive
  *   error), kartu otomatis jatuh ke player /preview agar video tetap
  *   bisa diputar.
@@ -244,6 +243,9 @@ function BeritaCard({
     const [ytPlaying, setYtPlaying] = useState(false);
     const [drivePlaying, setDrivePlaying] = useState(false);
     const [drivePosterError, setDrivePosterError] = useState(false);
+    // Rasio asli thumbnail/video Drive (mis. 4/3) — dipakai agar kotak media
+    // mengikuti bentuk asli video sehingga TIDAK ada bar hitam samping/atas.
+    const [driveRatio, setDriveRatio] = useState<number | null>(null);
     const driveImgRef = useRef<HTMLImageElement | null>(null);
     const { ref: cardRef, isFs, toggle } = useFullscreen();
 
@@ -257,14 +259,20 @@ function BeritaCard({
         }
     }, [isActive]);
 
-    // Thumbnail Drive bisa saja SUDAH gagal memuat sebelum handler onError
-    // React terpasang (gambar dirender saat SSR, error terjadi sebelum
-    // hidrasi). Cek sekali saat mount: bila gambar sudah selesai dimuat
-    // tapi naturalWidth = 0 → berarti gagal → jatuh ke player /preview.
+    // Thumbnail Drive bisa saja SUDAH gagal/sukses memuat sebelum handler
+    // onError/onLoad React terpasang (gambar dirender saat SSR, event terjadi
+    // sebelum hidrasi). Cek sekali saat mount.
     useEffect(() => {
         const el = driveImgRef.current;
-        if (el && el.complete && el.naturalWidth === 0) setDrivePosterError(true);
+        if (!el) return;
+        if (el.complete && el.naturalWidth === 0) setDrivePosterError(true);
+        else if (el.complete && el.naturalWidth > 0) setDriveRatio(el.naturalWidth / el.naturalHeight);
     }, []);
+
+    const onDriveImgLoad = () => {
+        const el = driveImgRef.current;
+        if (el && el.naturalWidth > 0) setDriveRatio(el.naturalWidth / el.naturalHeight);
+    };
 
     const igCode = extractIgCode(item.instagramUrl);
 
@@ -326,8 +334,25 @@ function BeritaCard({
     } else if (item.driveId && drivePlaying && isActive) {
         // Google Drive sedang diputar: player resmi /preview, dipasang HANYA
         // setelah thumbnail diklik (menghindari layar hitam saat muat awal).
-        media = (
-            <div className={isFs ? "h-[62vh] bg-black" : "aspect-video bg-black"}>
+        // Kotak player mengikuti rasio asli video (dari thumbnail) → tanpa
+        // bar hitam mengganggu; default 16:9 selama rasio belum diketahui.
+        media = isFs ? (
+            <div className="flex h-[62vh] w-full items-center justify-center overflow-hidden bg-black">
+                <div className="h-full max-w-full" style={{ aspectRatio: String(driveRatio ?? 16 / 9) }}>
+                    <iframe
+                        ref={(el) => {
+                            if (el) driveRefs.current?.set(item.beritaId, el);
+                            else driveRefs.current?.delete(item.beritaId);
+                        }}
+                        src={`https://drive.google.com/file/d/${item.driveId}/preview`}
+                        title={item.judul}
+                        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                        className="h-full w-full border-0"
+                    />
+                </div>
+            </div>
+        ) : (
+            <div className="w-full bg-black" style={{ aspectRatio: String(driveRatio ?? 16 / 9) }}>
                 <iframe
                     ref={(el) => {
                         if (el) driveRefs.current?.set(item.beritaId, el);
@@ -336,22 +361,52 @@ function BeritaCard({
                     src={`https://drive.google.com/file/d/${item.driveId}/preview`}
                     title={item.judul}
                     allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                    className="w-full h-full border-0"
+                    className="h-full w-full border-0"
                 />
             </div>
         );
     } else if (item.driveId) {
         // Google Drive: thumbnail ASLI dari Drive sebagai poster + tombol play.
-        // object-contain → gambar penuh terlihat, TIDAK TERPOTONG (thumbnail
-        // Drive umumnya 4:3). Jika thumbnail gagal dimuat (file belum publik),
-        // otomatis jatuh ke player /preview agar video tetap bisa diputar.
-        media = (
+        // Kotak poster mengikuti rasio asli thumbnail (dari onLoad) → gambar
+        // penuh terlihat, TIDAK TERPOTONG dan TANPA bar hitam. Jika thumbnail
+        // gagal dimuat (file belum publik), otomatis jatuh ke player /preview.
+        media = isFs ? (
+            <div className="group flex h-[62vh] w-full items-center justify-center overflow-hidden bg-black">
+                <div className="relative h-full max-w-full" style={{ aspectRatio: String(driveRatio ?? 16 / 9) }}>
+                    {drivePosterError ? (
+                        <iframe
+                            ref={(el) => {
+                                if (el) driveRefs.current?.set(item.beritaId, el);
+                                else driveRefs.current?.delete(item.beritaId);
+                            }}
+                            src={`https://drive.google.com/file/d/${item.driveId}/preview`}
+                            title={item.judul}
+                            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                            className="h-full w-full border-0"
+                        />
+                    ) : (
+                        <>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                                ref={driveImgRef}
+                                src={`/api/drive-thumbnail?id=${item.driveId}`}
+                                alt={item.judul}
+                                onLoad={onDriveImgLoad}
+                                onError={() => setDrivePosterError(true)}
+                                className="h-full w-full object-contain"
+                                loading="lazy"
+                            />
+                            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/50">
+                                <PlayCircle className="size-14 text-white drop-shadow-lg transition-transform group-hover:scale-110" />
+                            </span>
+                        </>
+                    )}
+                </div>
+            </div>
+        ) : (
             <div
-                className={
-                    isFs
-                        ? "group relative h-[62vh] w-full overflow-hidden bg-black"
-                        : "group relative block w-full aspect-video overflow-hidden bg-black"
-                }
+                className="group relative block w-full overflow-hidden bg-black"
+                style={{ aspectRatio: String(driveRatio ?? 16 / 9) }}
             >
                 {drivePosterError ? (
                     <iframe
@@ -362,7 +417,7 @@ function BeritaCard({
                         src={`https://drive.google.com/file/d/${item.driveId}/preview`}
                         title={item.judul}
                         allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                        className="w-full h-full border-0"
+                        className="h-full w-full border-0"
                     />
                 ) : (
                     <>
@@ -371,8 +426,9 @@ function BeritaCard({
                             ref={driveImgRef}
                             src={`/api/drive-thumbnail?id=${item.driveId}`}
                             alt={item.judul}
+                            onLoad={onDriveImgLoad}
                             onError={() => setDrivePosterError(true)}
-                            className="w-full h-full object-contain"
+                            className="h-full w-full object-contain"
                             loading="lazy"
                         />
                         <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/50">
@@ -402,10 +458,17 @@ function BeritaCard({
             </div>
         );
     } else if (item.gambarUrl) {
-        media = (
-            <div className={isFs ? "h-[62vh] overflow-hidden bg-gray-100" : "aspect-video overflow-hidden bg-gray-100"}>
+        // Gambar berita (upload blob / link gambar Google Drive):
+        // ditampilkan pada rasio ASLINYA — tidak terpotong, tanpa bar hitam.
+        media = isFs ? (
+            <div className="flex h-[62vh] w-full items-center justify-center overflow-hidden bg-gray-100">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.gambarUrl} alt={item.judul} className="w-full h-full object-cover" loading="lazy" />
+                <img src={item.gambarUrl} alt={item.judul} className="max-h-full max-w-full object-contain" loading="lazy" />
+            </div>
+        ) : (
+            <div className="overflow-hidden bg-gray-100">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={item.gambarUrl} alt={item.judul} className="w-full" loading="lazy" />
             </div>
         );
     } else {
