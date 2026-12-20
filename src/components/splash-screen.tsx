@@ -130,13 +130,16 @@ export function SplashScreen() {
           </div>
         </div>
 
-        {/* Teks */}
+        {/* Teks — 3 baris: Selamat Datang / di Desa Digital / Desa Sukamaju */}
         <div className="splash-text-wrapper">
           <h1 className="splash-text-main">
             Selamat Datang
           </h1>
           <h2 className="splash-text-main" style={{ fontSize: "clamp(1.25rem, 3.5vw, 2rem)", marginTop: "0.25rem" }}>
-            di Desa Sukamaju
+            di Desa Digital
+          </h2>
+          <h2 className="splash-text-main" style={{ fontSize: "clamp(1.25rem, 3.5vw, 2rem)", marginTop: "0.25rem" }}>
+            Desa Sukamaju
           </h2>
           <p className="splash-text-sub">
             Kec. Cibungbulang · Kab. Bogor
