@@ -18,9 +18,9 @@ export function PublicMobileMenu({ menu, isLoggedIn }: { menu: MenuItem[]; isLog
     return (
         <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
-                <Button variant="outline" size="icon" className="lg:hidden">
-                    <Menu className="size-5" />
-                    <span className="sr-only">Buka menu</span>
+                <Button variant="outline" size="sm" className="gap-1.5 px-2.5 font-semibold lg:hidden">
+                    <Menu className="size-4" />
+                    Menu
                 </Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-72">
